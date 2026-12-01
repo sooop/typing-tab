@@ -1,0 +1,143 @@
+import type { Agg, CharState, DeviceId, InputResult, KeyResult, LangResult, Lang, Orient, SessionOptions, SessionRecord, SessionView, ViewChar } from './types';
+import { tokenize, tokenizeWithMap, normalizeValue, MAX_BURST } from './hangul';
+import { keyOf, classify } from './keyboard';
+import { IDLE_CAP, accuracyOf, bump, newAgg, speedOf } from './agg';
+
+// ---------- 연습 한 판 ----------
+export class Session {
+  lang: Lang;
+  device: DeviceId;
+  orient: Orient;
+  sentences: string[];
+  startedAt: number;
+  idx: number;
+  agg: Agg;
+  text!: string;
+  tokens!: string[];
+  ranges!: [number, number][];
+  prev!: string[];
+  sentMs!: number;
+  lastTs!: number | null;
+
+  constructor(o: SessionOptions) {
+    this.lang = o.lang;
+    this.device = o.device || 'air';
+    this.orient = o.orient || 'landscape';
+    this.sentences = o.sentences.slice();
+    this.startedAt = o.now === undefined ? Date.now() : o.now;
+    this.idx = 0;
+    this.agg = newAgg();
+    this._load();
+  }
+  _load(): void {
+    this.text = this.sentences[this.idx];
+    const m = tokenizeWithMap(this.text);
+    this.tokens = m.tokens; this.ranges = m.ranges;
+    this.prev = []; this.sentMs = 0; this.lastTs = null;
+  }
+  get finished(): boolean { return this.idx >= this.sentences.length; }
+  get started(): boolean { return this.agg.keystrokes > 0 || this.agg.sentences > 0 || this.prev.length > 0; }
+
+  // 입력칸의 현재 값을 받아 무엇이 일어났는지 돌려준다.
+  input(value: string, ts: number): InputResult {
+    if (this.finished) return { kind: 'none' };
+    value = normalizeValue(value);
+    const next = tokenize(value), prev = this.prev;
+    // 모음 뒤에서 Shift+ㄱ/ㅅ 을 누르면 입력기가 먼저 받침(ㄱㄱ, ㅅㅅ)으로 보여 주다가 다음 모음이 오면 초성(ㄲ, ㅆ)으로 바꾼다.
+    // 목표가 초성 ㄲ/ㅆ 이면 받침으로 보이는 동안에도 그 한 키를 누른 것으로 본다.
+    const L = next.length;
+    if (L >= 2 && next[L - 1] === next[L - 2] && (next[L - 1] === 'ㄱ' || next[L - 1] === 'ㅅ')) {
+      const sh = next[L - 1] === 'ㄱ' ? 'ㄲ' : 'ㅆ';
+      if (this.tokens[L - 2] === sh) next.splice(L - 2, 2, sh);
+    }
+    let p = 0;
+    const m = Math.min(prev.length, next.length);
+    while (p < m && prev[p] === next[p]) p++;
+    const removed = prev.length - p, added = next.length - p;
+    if (!removed && !added) return { kind: 'none' };
+    if (this.lastTs !== null) this.sentMs += Math.min(Math.max(ts - this.lastTs, 0), IDLE_CAP);
+    this.lastTs = ts;
+    this.prev = next;
+    const a = this.agg;
+    let res: InputResult;
+    if (added === 0) {
+      a.backspaces += removed;
+      res = { kind: 'back' };
+    } else if (removed === 0 && added <= MAX_BURST) {
+      // 빠르게 치면 입력 이벤트가 몇 키를 묶어서 오므로, 끝에 덧붙기만 한 것은 키를 차례로 누른 것으로 본다.
+      const rs: Array<KeyResult | LangResult> = [];
+      for (let i = 0; i < added; i++) rs.push(this._appended(next[p + i], this.tokens[p + i]));
+      res = rs.find((r) => r.kind === 'lang') || { kind: 'key', ok: (rs as KeyResult[]).every((r) => r.ok), type: ((rs as KeyResult[]).find((r) => !r.ok) || ({} as Partial<KeyResult>)).type };
+    } else {
+      // 글자가 바뀌었거나 한꺼번에 많이 들어왔으면 자동 수정, 예측 입력, 붙여넣기로 보고 집계하지 않는다.
+      a.autoFixes++;
+      res = { kind: 'auto' };
+    }
+    if (next.length === this.tokens.length && this.tokens.every((t, i) => t === next[i])) {
+      a.sentences++; a.activeMs += this.sentMs; a.tokens += this.tokens.length; a.chars += this.ranges.length;
+      this.idx++;
+      if (!this.finished) this._load();
+      return { kind: 'complete', last: res, finished: this.finished };
+    }
+    return res;
+  }
+  _appended(typed: string, exp: string | undefined): KeyResult | LangResult {
+    const a = this.agg;
+    if (exp === undefined) { a.keystrokes++; a.errors++; a.byType.other++; return { kind: 'key', ok: false, type: 'other' }; }
+    if (typed === exp) {
+      this._count(exp);
+      return { kind: 'key', ok: true };
+    }
+    const c = classify(exp, typed, this.device);
+    if (c.type === 'lang') { a.langSlips++; return { kind: 'lang' }; }
+    this._count(exp);
+    a.errors++;
+    a.byType[c.type]++;
+    if (c.ke) {
+      if (c.type === 'neighbor' || c.type === 'other') {
+        const k = a.keys[c.ke.code]; if (k) k.miss++;
+        if (c.kt) bump(a.conf, c.ke.code + '>' + c.kt.code);
+      }
+      if (c.type === 'neighbor') {
+        const d = a.dirs[c.ke.code] || (a.dirs[c.ke.code] = { n: 0, dx: 0, dy: 0 });
+        d.n++; d.dx += c.dx as number; d.dy += c.dy as number;
+      }
+    }
+    return { kind: 'key', ok: false, type: c.type };
+  }
+  _count(exp: string): void {
+    const a = this.agg, k = keyOf(exp);
+    a.keystrokes++;
+    if (!k) return;
+    const e = a.keys[k.code] || (a.keys[k.code] = { n: 0, miss: 0 });
+    e.n++;
+    if (k.shift) a.shiftNeeded++; else if (k.code !== 'Space') a.shiftPlain++;
+  }
+  // 화면용: 글자별 상태와 현재 위치
+  view(): SessionView {
+    const typed = this.prev, chars: ViewChar[] = [];
+    let cur = -1;
+    this.ranges.forEach(([s, e], i) => {
+      const have = Math.max(0, Math.min(typed.length - s, e - s));
+      let state: CharState = 'pending';
+      let wrong = false;
+      for (let j = 0; j < have; j++) if (typed[s + j] !== this.tokens[s + j]) wrong = true;
+      if (wrong) state = 'wrong';
+      else if (have === e - s) state = 'done';
+      else if (have > 0) state = 'part';
+      if (cur < 0 && have < e - s) cur = i;
+      chars.push({ ch: Array.from(this.text)[i], state });
+    });
+    return { chars, cur: cur < 0 ? chars.length : cur, overflow: typed.length > this.tokens.length };
+  }
+  record(now?: number): SessionRecord {
+    const a = this.agg;
+    return {
+      id: 's' + this.startedAt.toString(36) + Math.random().toString(36).slice(2, 7),
+      ts: this.startedAt, lang: this.lang, device: this.device, orient: this.orient, planned: this.sentences.length,
+      ...(JSON.parse(JSON.stringify(a)) as Agg),
+      speed: speedOf(this.lang, a), accuracy: accuracyOf(a),
+      endedAt: now === undefined ? Date.now() : now,
+    };
+  }
+}

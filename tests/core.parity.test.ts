@@ -231,7 +231,7 @@ function runScenario(lang: Lang, seed: number) {
       if (JSON.stringify(rn) !== JSON.stringify(ro.last)) expect(rn, label()).toEqual(ro.last);
       rn = newS.input(value + ' ', ts);
       if (rn.kind !== 'complete') expect(rn, label()).toMatchObject({ kind: 'complete' });
-      rn = { ...rn, last: ro.last };
+      rn = { ...rn, last: ro.last } as typeof rn;
     }
     // 빠른 비교로 먼저 거르고, 어긋난 경우에만 vitest 의 toEqual 로 자세히 보고한다.
     if (JSON.stringify(rn) !== JSON.stringify(ro)) expect(rn, label()).toEqual(ro);

@@ -30,3 +30,18 @@ describe('문장 마침 규칙', () => {
     expect(s.agg.errors).toBe(0);
   });
 });
+
+describe('예측 입력 집계', () => {
+  it('한 낱말 안의 자동 수정은 키로 집계한다', () => {
+    const s = new Session({ lang: 'en', sentences: ['hello world.'], now: 0 });
+    s.input('h', 1);
+    expect(s.input('hello', 2).kind).toBe('auto');
+    expect(s.agg.autoFixes).toBe(1);
+    expect(s.agg.keystrokes).toBe(5);
+  });
+  it('여러 낱말을 한꺼번에 넣으면 집계하지 않는다', () => {
+    const s = new Session({ lang: 'en', sentences: ['hello world.'], now: 0 });
+    expect(s.input('hello world', 1).kind).toBe('auto');
+    expect(s.agg.keystrokes).toBe(0);
+  });
+});

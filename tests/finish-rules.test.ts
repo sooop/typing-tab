@@ -45,3 +45,19 @@ describe('예측 입력 집계', () => {
     expect(s.agg.keystrokes).toBe(0);
   });
 });
+
+describe('스페이스 두 번 구두점', () => {
+  it('첫 스페이스를 오타로 세지 않는다 (직접 변환)', () => {
+    const s = mk();
+    s.input('가나', 1); s.input('가나 ', 2); s.input('가나  ', 3);
+    expect(s.input(s.value + ' ', 4).kind).toBe('complete');
+    expect(s.agg.errors).toBe(0);
+  });
+  it('입력기가 "가나. " 로 바꿔 보내도 오타가 아니다', () => {
+    const s = mk();
+    s.input('가나', 1); s.input('가나 ', 2);
+    expect(s.input('가나. ', 3).kind).toBe('complete');
+    expect(s.agg.errors).toBe(0);
+    expect(s.agg.keystrokes).toBe(5);
+  });
+});

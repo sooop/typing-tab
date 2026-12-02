@@ -3,6 +3,7 @@ import { tokenize, tokenizeWithMap, normalizeValue, MAX_BURST } from './hangul';
 import { keyOf, classify } from './keyboard';
 import { IDLE_CAP, accuracyOf, bump, newAgg, speedOf } from './agg';
 
+const PUNCT = /^[.!?]$/;
 const sameTokens = (x: string[], y: string[]) => x.length === y.length && x.every((t, i) => t === y[i]);
 
 // ---------- 연습 한 판 ----------
@@ -49,7 +50,7 @@ export class Session {
     // 문장 끝 구두점은 입력을 끝내지 않는다. 스페이스(또는 Enter 가 보낸 스페이스)로 마쳐야 한다.
     // 구두점 자리에서 스페이스를 연달아 두 번 누르면 구두점으로 바꾼다.
     const last = this.tokens.length - 1;
-    if (/ {2}$/.test(value) && /^[.!?]$/.test(this.tokens[last] || '') && tokenize(value.slice(0, -2)).length === last) {
+    if (/ {2}$/.test(value) && PUNCT.test(this.tokens[last] || '') && tokenize(value.slice(0, -2)).length === last) {
       value = value.slice(0, -2) + this.tokens[last];
     }
     const submit = / $/.test(value) && value.trim() !== '' && sameTokens(tokenize(value.slice(0, -1)), this.tokens);
@@ -76,6 +77,9 @@ export class Session {
     if (added === 0) {
       a.backspaces += removed;
       res = { kind: 'back' };
+    } else if (removed === 1 && added === 1 && prev[p] === ' ' && p === this.tokens.length - 1 && next[p] === this.tokens[p] && PUNCT.test(next[p])) {
+      // 스페이스 두 번으로 구두점을 넣은 것(iOS 입력기나 앱의 변환): 첫 스페이스는 오타로 세지 않았으므로 구두점 한 키로 센다.
+      res = this._appended(next[p], this.tokens[p]);
     } else if (removed === 0 && added <= MAX_BURST) {
       // 빠르게 치면 입력 이벤트가 몇 키를 묶어서 오므로, 끝에 덧붙기만 한 것은 키를 차례로 누른 것으로 본다.
       const rs: Array<KeyResult | LangResult> = [];
@@ -100,6 +104,8 @@ export class Session {
   }
   _appended(typed: string, exp: string | undefined): KeyResult | LangResult {
     const a = this.agg;
+    // 문장 끝 구두점 자리의 스페이스는 스페이스 두 번으로 구두점을 넣는 첫 입력일 수 있으므로 보류한다.
+    if (typed === ' ' && exp !== undefined && PUNCT.test(exp) && this.tokens.length - 1 === this.prev.length - 1) return { kind: 'key', ok: true };
     if (exp === undefined) { a.keystrokes++; a.errors++; a.byType.other++; return { kind: 'key', ok: false, type: 'other' }; }
     if (typed === exp) {
       this._count(exp);

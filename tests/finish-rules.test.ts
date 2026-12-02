@@ -61,3 +61,20 @@ describe('스페이스 두 번 구두점', () => {
     expect(s.agg.keystrokes).toBe(5);
   });
 });
+
+describe('오타가 있어도 마칠 수 있다', () => {
+  it('길이가 같고 오타가 있어도 스페이스로 넘어간다', () => {
+    const s = new Session({ lang: 'en', sentences: ['abc def.', 'xyz.'], now: 0 });
+    for (const v of ['a', 'ab', 'abc', 'abc ', 'abc d', 'abc dx', 'abc dxf', 'abc dxf.']) s.input(v, 1);
+    expect(s.idx).toBe(0);
+    expect(s.input('abc dxf. ', 2).kind).toBe('complete');
+    expect(s.idx).toBe(1);
+    expect(s.agg.errors).toBe(1);
+  });
+  it('아직 덜 쳤을 때의 스페이스는 마치지 않는다', () => {
+    const s = new Session({ lang: 'en', sentences: ['abc def.'], now: 0 });
+    s.input('abc', 1);
+    expect(s.input('abc ', 2).kind).toBe('key');
+    expect(s.idx).toBe(0);
+  });
+});

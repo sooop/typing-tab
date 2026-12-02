@@ -12,15 +12,8 @@
 
   let el = $state<HTMLTextAreaElement>();
   let focused = $state(false);
-  // 진단용: 주소 끝에 ?vis 를 붙이면 입력칸을 보이게 한다(키보드 후보 표시 원인 확인).
-  const q = typeof location !== 'undefined' ? location.search : '';
-  const dbgVisible = q.includes('vis');
-  // 진단용: ?bare 는 입력 처리 코드를 끄고, ?attr 는 부가 속성을 뗀다.
-  const dbgBare = q.includes('bare');
 
-  onMount(() => {
-    if (q.includes('attr') && el) for (const a of ['name', 'enterkeyhint', 'autocapitalize', 'aria-label', 'aria-describedby']) el.removeAttribute(a);
-    registerInput(el ?? null); return () => registerInput(null); });
+  onMount(() => { registerInput(el ?? null); return () => registerInput(null); });
 
   // 새 판이 시작되면 입력칸을 비운다(문장 완료 때는 handleInput 이 'clear' 를 돌려줘서 비운다).
   $effect(() => {
@@ -37,18 +30,16 @@
     else if (r !== 'keep') el.value = r.set;
   }
   function oninput() {
-    if (!el || dbgBare) return;
+    if (!el) return;
     apply(handleInput(el.value));
     fitViewport();
   }
   // Enter 는 막는다. 한글 조합 중(isComposing, keyCode 229)에는 조합을 확정하는 키이므로 건드리지 않는다.
   function onkeydown(e: KeyboardEvent) {
-    if (dbgBare) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { e.preventDefault(); apply(submitSentence()); }
   }
   function onbeforeinput(e: InputEvent) {
-    if (dbgBare) return;
     if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault();
   }
   const toEnd = () => { try { el?.setSelectionRange(el.value.length, el.value.length); } catch { /* 선택 범위를 못 정하는 상태 */ } };
@@ -100,7 +91,6 @@
       {/if}
     </div>
     <textarea
-      class:vis={dbgVisible}
       bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="on" autocapitalize="sentences"
       spellcheck="true" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
       {oninput} {onkeydown} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
@@ -138,10 +128,9 @@
   .ch.cur.wrong { box-shadow: inset 0 -3px 0 var(--danger); }
   /* 16px 미만이면 iOS 가 입력 때 화면을 확대한다. 화면에는 투명하다. */
   textarea {
-    position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; resize: none; opacity: 0.01;
+    position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; resize: none; opacity: 0;
     overflow: hidden; white-space: pre; line-height: 22px; font-size: 16px; caret-color: transparent; background: transparent; pointer-events: none;
   }
-  textarea.vis { opacity: 1; pointer-events: auto; position: relative; height: 44px; margin-top: 8px; border: 1px solid var(--ink-3); padding: 0 8px; caret-color: auto; color: var(--ink); }
   .typed {
     display: flex; align-items: baseline; gap: 10px; min-height: 36px; max-width: 100%; font-size: 20px; line-height: 1.6; color: var(--ink-2);
     pointer-events: none; user-select: none; -webkit-user-select: none;

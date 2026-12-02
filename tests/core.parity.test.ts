@@ -163,7 +163,7 @@ const SHIFT_FIXTURES: Record<Lang, string[]> = {
 
 // 같은 시드면 같은 입력 시퀀스가 만들어진다. 매 단계 신·구 Session 을 같은 값으로 밀고 반환·view 를 비교한다.
 function runScenario(lang: Lang, seed: number) {
-  let sawAuto = false;
+  let sawAuto = false, diverged = false;
   const rng = mulberry32(seed);
   const pool = rng() < 0.25 ? SHIFT_FIXTURES[lang] : POOL[lang];
   const nSent = 1 + Math.floor(rng() * 3);
@@ -234,6 +234,8 @@ function runScenario(lang: Lang, seed: number) {
       if (rn.kind !== 'complete') expect(rn, label()).toMatchObject({ kind: 'complete' });
       rn = { ...rn, last: ro.last } as typeof rn;
     }
+    // 새 규칙: 오타가 있어도 문장 길이에 닿은 뒤 스페이스를 치면 마친다(옛 구현은 계속 이어 간다). 거기서부터는 비교하지 않는다.
+    if (ro.kind !== 'complete' && rn.kind === 'complete') { diverged = true; break; }
     // 빠른 비교로 먼저 거르고, 어긋난 경우에만 vitest 의 toEqual 로 자세히 보고한다.
     if (JSON.stringify(rn) !== JSON.stringify(ro)) expect(rn, label()).toEqual(ro);
     if (JSON.stringify(newS.view()) !== JSON.stringify(oldS.view())) expect(newS.view(), label()).toEqual(oldS.view());
@@ -255,7 +257,7 @@ function runScenario(lang: Lang, seed: number) {
   const ro = oldS.record(now);
   const rn = newS.record(now);
   // 예측 입력(auto)은 새 구현이 한 낱말 안의 변경을 집계에 넣으므로(의도된 차이) 그런 판은 기록 전체를 비교하지 않는다.
-  if (!sawAuto) expect(stripRecord(rn)).toEqual(stripRecord(ro));
+  if (!sawAuto && !diverged) expect(stripRecord(rn)).toEqual(stripRecord(ro));
   expect(typeof rn.id).toBe('string');
   expect(rn.orient).toBe(orient ?? 'landscape');
   expect(ro.orient).toBeUndefined();

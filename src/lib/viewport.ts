@@ -27,8 +27,6 @@ function followViewport(ms: number): void {
 
 /** 앱 시작 때 한 번 부른다. 해제 함수를 돌려준다. */
 export function installViewport(el: HTMLElement): () => void {
-  // 진단용: ?novp 면 키보드에 맞춘 화면 크기 조정을 끈다.
-  if (location.search.includes('novp')) return () => {};
   app = el;
   const onFocus = () => followViewport(800);
   const vv = window.visualViewport;

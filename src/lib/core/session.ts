@@ -53,7 +53,13 @@ export class Session {
     if (/ {2}$/.test(value) && PUNCT.test(this.tokens[last] || '') && tokenize(value.slice(0, -2)).length === last) {
       value = value.slice(0, -2) + this.tokens[last];
     }
-    const submit = / $/.test(value) && value.trim() !== '' && sameTokens(tokenize(value.slice(0, -1)), this.tokens);
+    // 끝의 스페이스(또는 Enter)로 문장을 마친다. 오타가 있어도 문장 길이에 닿았거나 끝 구두점까지 쳤으면 마칠 수 있다(오타는 이미 집계했다).
+    let submit = false;
+    if (/ $/.test(value) && value.trim() !== '') {
+      const pre = tokenize(value.slice(0, -1));
+      submit = pre.length >= this.tokens.length
+        || (PUNCT.test(this.tokens[last] || '') && pre[pre.length - 1] === this.tokens[last] && pre.length >= this.tokens.length - 5);
+    }
     if (submit) value = value.slice(0, -1);
     this.value = value;
     const next = tokenize(value), prev = this.prev;

@@ -49,7 +49,7 @@ export const PRACTICE_COPY = {
     en: '영어 문장인데 한글로 입력되고 있습니다. 키보드를 영어로 바꿔 주세요.',
   } satisfies Record<Lang, string>,
   over: '입력이 문장보다 깁니다. 지워서 맞춰 주세요.',
-  auto: '자동 수정이나 예측 입력은 집계하지 않았습니다.',
+  auto: '자동 수정이나 예측 입력이 적용됐습니다. 한 낱말 안의 변경만 집계합니다.',
   /** 자동 수정 안내 뒤에 붙는 직전·현재 글자 */
   autoDetail: (before: string, now: string) => ` (‘${before}’ → ‘${now}’)`,
   // ---- 결과 ----
@@ -65,7 +65,7 @@ export const PRACTICE_COPY = {
     shiftMissed: (n: number) => `쉬프트 누락 ${n}회`,
     shiftWrong: (n: number) => `쉬프트 오작동 ${n}회`,
     langSlips: (n: number) => `입력 언어가 달라 집계하지 않은 입력 ${n}회`,
-    autoFixes: (n: number) => `자동 수정이나 예측 입력으로 바뀐 ${n}건은 집계하지 않았습니다.`,
+    autoFixes: (n: number) => `자동 수정이나 예측 입력이 ${n}건 있었습니다. 한 낱말 안의 변경만 집계했습니다.`,
     again: '다시 시작',
     toAnalysis: '분석 보기',
   },

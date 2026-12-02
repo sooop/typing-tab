@@ -82,7 +82,7 @@ export class Session {
       for (let i = 0; i < added; i++) rs.push(this._appended(next[p + i], this.tokens[p + i]));
       res = rs.find((r) => r.kind === 'lang') || { kind: 'key', ok: (rs as KeyResult[]).every((r) => r.ok), type: ((rs as KeyResult[]).find((r) => !r.ok) || ({} as Partial<KeyResult>)).type };
     } else {
-      // 글자가 바뀌었거나 한꺼번에 많이 들어왔으면 자동 수정, 예측 입력, 붙여넣기로 보고 집계하지 않는다.
+      // 글자가 바뀌었거나 한꺼번에 많이 들어왔으면 자동 수정, 예측 입력, 붙여넣기로 본다.
       // 예측 입력은 iOS 의 기능이므로, 한 낱말 안에서 바뀐 글자는 키를 누른 것으로 집계한다(여러 낱말을 한꺼번에 넣은 것은 제외).
       a.autoFixes++;
       const ins = next.slice(p);

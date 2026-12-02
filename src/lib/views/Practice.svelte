@@ -12,6 +12,8 @@
 
   let el = $state<HTMLTextAreaElement>();
   let focused = $state(false);
+  // 진단용: 주소 끝에 ?vis 를 붙이면 입력칸을 보이게 한다(키보드 후보 표시 원인 확인).
+  const dbgVisible = typeof location !== 'undefined' && location.search.includes('vis');
 
   onMount(() => { registerInput(el ?? null); return () => registerInput(null); });
 
@@ -91,6 +93,7 @@
       {/if}
     </div>
     <textarea
+      class:vis={dbgVisible}
       bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="on" autocapitalize="sentences"
       spellcheck="true" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
       {oninput} {onkeydown} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
@@ -131,6 +134,7 @@
     position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; resize: none; opacity: 0.01;
     overflow: hidden; white-space: pre; line-height: 22px; font-size: 16px; caret-color: transparent; background: transparent; pointer-events: none;
   }
+  textarea.vis { opacity: 1; pointer-events: auto; position: relative; height: 44px; margin-top: 8px; border: 1px solid var(--ink-3); padding: 0 8px; caret-color: auto; color: var(--ink); }
   .typed {
     display: flex; align-items: baseline; gap: 10px; min-height: 36px; max-width: 100%; font-size: 20px; line-height: 1.6; color: var(--ink-2);
     pointer-events: none; user-select: none; -webkit-user-select: none;

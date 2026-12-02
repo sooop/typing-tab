@@ -13,9 +13,14 @@
   let el = $state<HTMLTextAreaElement>();
   let focused = $state(false);
   // 진단용: 주소 끝에 ?vis 를 붙이면 입력칸을 보이게 한다(키보드 후보 표시 원인 확인).
-  const dbgVisible = typeof location !== 'undefined' && location.search.includes('vis');
+  const q = typeof location !== 'undefined' ? location.search : '';
+  const dbgVisible = q.includes('vis');
+  // 진단용: ?bare 는 입력 처리 코드를 끄고, ?attr 는 부가 속성을 뗀다.
+  const dbgBare = q.includes('bare');
 
-  onMount(() => { registerInput(el ?? null); return () => registerInput(null); });
+  onMount(() => {
+    if (q.includes('attr') && el) for (const a of ['name', 'enterkeyhint', 'autocapitalize', 'aria-label', 'aria-describedby']) el.removeAttribute(a);
+    registerInput(el ?? null); return () => registerInput(null); });
 
   // 새 판이 시작되면 입력칸을 비운다(문장 완료 때는 handleInput 이 'clear' 를 돌려줘서 비운다).
   $effect(() => {
@@ -32,16 +37,18 @@
     else if (r !== 'keep') el.value = r.set;
   }
   function oninput() {
-    if (!el) return;
+    if (!el || dbgBare) return;
     apply(handleInput(el.value));
     fitViewport();
   }
   // Enter 는 막는다. 한글 조합 중(isComposing, keyCode 229)에는 조합을 확정하는 키이므로 건드리지 않는다.
   function onkeydown(e: KeyboardEvent) {
+    if (dbgBare) return;
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { e.preventDefault(); apply(submitSentence()); }
   }
   function onbeforeinput(e: InputEvent) {
+    if (dbgBare) return;
     if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault();
   }
   const toEnd = () => { try { el?.setSelectionRange(el.value.length, el.value.length); } catch { /* 선택 범위를 못 정하는 상태 */ } };

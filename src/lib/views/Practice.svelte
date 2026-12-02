@@ -91,8 +91,8 @@
       {/if}
     </div>
     <textarea
-      bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="off" autocapitalize="sentences"
-      spellcheck="false" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
+      bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="on" autocapitalize="sentences"
+      spellcheck="true" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
       {oninput} {onkeydown} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
     ></textarea>
     {#if practice.ready && !focused}<div class="idle" aria-hidden="true">{T.idle}</div>{/if}
@@ -128,7 +128,7 @@
   .ch.cur.wrong { box-shadow: inset 0 -3px 0 var(--danger); }
   /* 16px 미만이면 iOS 가 입력 때 화면을 확대한다. 화면에는 투명하다. */
   textarea {
-    position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; resize: none; opacity: 0;
+    position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; resize: none; opacity: 0.01;
     overflow: hidden; white-space: pre; line-height: 22px; font-size: 16px; caret-color: transparent; background: transparent; pointer-events: none;
   }
   .typed {

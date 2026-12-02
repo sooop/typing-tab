@@ -91,7 +91,7 @@
       {/if}
     </div>
     <textarea
-      bind:this={el} rows="1" disabled={!practice.ready} autocomplete="off" name="practice-input" autocorrect="on" autocapitalize="sentences"
+      bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="on" autocapitalize="sentences"
       spellcheck="true" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
       {oninput} {onkeydown} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
     ></textarea>

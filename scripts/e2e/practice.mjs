@@ -28,7 +28,7 @@ async function open(opts, name, init) {
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png` });
 const sentence = (p) => p.evaluate(() => document.getElementById('sentence-text')?.textContent ?? '');
 async function typeText(p, t) { for (const ch of Array.from(t)) await p.keyboard.insertText(ch); }
-async function typeSentence(p) { await typeText(p, await sentence(p)); }
+async function typeSentence(p) { await typeText(p, await sentence(p)); await p.keyboard.insertText(' '); }
 const prog = (p) => p.evaluate(() => [...document.querySelectorAll('.stat .num')].map((e) => e.textContent).join(' | '));
 const metrics = (p) => p.evaluate(() => {
   const small = [...document.querySelectorAll('button, [role=tab], [role=radio], textarea, a')]

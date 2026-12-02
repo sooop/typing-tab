@@ -225,7 +225,14 @@ function runScenario(lang: Lang, seed: number) {
     ts += rng() < 0.03 ? 20000 : Math.floor(rng() * 2500);
     const label = () => `${lang} seed=${seed} step=${steps} value=${JSON.stringify(value)}`;
     const ro = oldS.input(value, ts);
-    const rn = newS.input(value, ts);
+    // 새 규칙: 문장이 같아져도 스페이스를 쳐야 끝난다. 옛 구현이 끝낸 자리에서는 값을 먼저 넣고 스페이스로 마친다.
+    let rn = newS.input(value, ts);
+    if (ro.kind === 'complete') {
+      if (JSON.stringify(rn) !== JSON.stringify(ro.last)) expect(rn, label()).toEqual(ro.last);
+      rn = newS.input(value + ' ', ts);
+      if (rn.kind !== 'complete') expect(rn, label()).toMatchObject({ kind: 'complete' });
+      rn = { ...rn, last: ro.last };
+    }
     // 빠른 비교로 먼저 거르고, 어긋난 경우에만 vitest 의 toEqual 로 자세히 보고한다.
     if (JSON.stringify(rn) !== JSON.stringify(ro)) expect(rn, label()).toEqual(ro);
     if (JSON.stringify(newS.view()) !== JSON.stringify(oldS.view())) expect(newS.view(), label()).toEqual(oldS.view());

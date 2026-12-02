@@ -3,6 +3,8 @@ import { tokenize, tokenizeWithMap, normalizeValue, MAX_BURST } from './hangul';
 import { keyOf, classify } from './keyboard';
 import { IDLE_CAP, accuracyOf, bump, newAgg, speedOf } from './agg';
 
+const sameTokens = (x: string[], y: string[]) => x.length === y.length && x.every((t, i) => t === y[i]);
+
 // ---------- 연습 한 판 ----------
 export class Session {
   lang: Lang;
@@ -18,6 +20,8 @@ export class Session {
   prev!: string[];
   sentMs!: number;
   lastTs!: number | null;
+  /** 마지막 input() 이 받아들인 값(앞 공백과 완료용 스페이스를 걷어내고 연속 스페이스를 구두점으로 바꾼 것) */
+  value = '';
 
   constructor(o: SessionOptions) {
     this.lang = o.lang;
@@ -41,7 +45,16 @@ export class Session {
   // 입력칸의 현재 값을 받아 무엇이 일어났는지 돌려준다.
   input(value: string, ts: number): InputResult {
     if (this.finished) return { kind: 'none' };
-    value = normalizeValue(value);
+    value = normalizeValue(value).replace(/^\s+/, '');
+    // 문장 끝 구두점은 입력을 끝내지 않는다. 스페이스(또는 Enter 가 보낸 스페이스)로 마쳐야 한다.
+    // 구두점 자리에서 스페이스를 연달아 두 번 누르면 구두점으로 바꾼다.
+    const last = this.tokens.length - 1;
+    if (/ {2}$/.test(value) && /^[.!?]$/.test(this.tokens[last] || '') && tokenize(value.slice(0, -2)).length === last) {
+      value = value.slice(0, -2) + this.tokens[last];
+    }
+    const submit = / $/.test(value) && value.trim() !== '' && sameTokens(tokenize(value.slice(0, -1)), this.tokens);
+    if (submit) value = value.slice(0, -1);
+    this.value = value;
     const next = tokenize(value), prev = this.prev;
     // 모음 뒤에서 Shift+ㄱ/ㅅ 을 누르면 입력기가 먼저 받침(ㄱㄱ, ㅅㅅ)으로 보여 주다가 다음 모음이 오면 초성(ㄲ, ㅆ)으로 바꾼다.
     // 목표가 초성 ㄲ/ㅆ 이면 받침으로 보이는 동안에도 그 한 키를 누른 것으로 본다.
@@ -54,7 +67,7 @@ export class Session {
     const m = Math.min(prev.length, next.length);
     while (p < m && prev[p] === next[p]) p++;
     const removed = prev.length - p, added = next.length - p;
-    if (!removed && !added) return { kind: 'none' };
+    if (!removed && !added) return submit ? this._complete({ kind: 'none' }) : { kind: 'none' };
     if (this.lastTs !== null) this.sentMs += Math.min(Math.max(ts - this.lastTs, 0), IDLE_CAP);
     this.lastTs = ts;
     this.prev = next;
@@ -73,13 +86,14 @@ export class Session {
       a.autoFixes++;
       res = { kind: 'auto' };
     }
-    if (next.length === this.tokens.length && this.tokens.every((t, i) => t === next[i])) {
-      a.sentences++; a.activeMs += this.sentMs; a.tokens += this.tokens.length; a.chars += this.ranges.length;
-      this.idx++;
-      if (!this.finished) this._load();
-      return { kind: 'complete', last: res, finished: this.finished };
-    }
-    return res;
+    return submit ? this._complete(res) : res;
+  }
+  _complete(res: InputResult): InputResult {
+    const a = this.agg;
+    a.sentences++; a.activeMs += this.sentMs; a.tokens += this.tokens.length; a.chars += this.ranges.length;
+    this.idx++;
+    if (!this.finished) this._load();
+    return { kind: 'complete', last: res, finished: this.finished };
   }
   _appended(typed: string, exp: string | undefined): KeyResult | LangResult {
     const a = this.agg;

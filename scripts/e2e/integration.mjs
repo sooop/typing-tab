@@ -22,6 +22,7 @@ async function typeSentence(page) {
     await page.keyboard.insertText(ch);
     acc += ch;
   }
+  await page.keyboard.press('Enter'); // 문장은 스페이스나 Enter 로 마친다
   return target;
 }
 
@@ -47,6 +48,7 @@ async function run(label, deviceName) {
     if (i === 1) await page.screenshot({ path: join(OUT, `${label}-2-typing.png`) });
     await page.locator('textarea').first().focus();
     for (const ch of Array.from(t)) await page.keyboard.insertText(ch);
+    await page.keyboard.insertText(' ');
     await page.waitForTimeout(30);
   }
   await page.waitForTimeout(500);

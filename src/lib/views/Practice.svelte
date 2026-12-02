@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import Button from '$lib/components/Button.svelte';
   import IconButton from '$lib/components/IconButton.svelte';
-  import { practice, handleInput, registerInput, focusInput, endEarly, retryLoad } from '$lib/state/practice.svelte';
+  import { practice, handleInput, submitSentence, registerInput, focusInput, endEarly, retryLoad } from '$lib/state/practice.svelte';
   import { fitViewport } from '$lib/viewport';
   import { PRACTICE_COPY as T } from '$lib/copy/practice';
   import { C } from '$lib/copy/common';
@@ -24,15 +24,20 @@
   // 입력칸이 잠기면(불러오는 중·결과) 브라우저가 blur 를 알리지 않을 수 있어 표시를 직접 푼다
   $effect(() => { if (!practice.ready) focused = false; });
 
+  function apply(r: ReturnType<typeof handleInput>) {
+    if (!el) return;
+    if (r === 'clear') el.value = '';
+    else if (r !== 'keep') el.value = r.set;
+  }
   function oninput() {
     if (!el) return;
-    if (handleInput(el.value) === 'clear') el.value = '';
+    apply(handleInput(el.value));
     fitViewport();
   }
   // Enter 는 막는다. 한글 조합 중(isComposing, keyCode 229)에는 조합을 확정하는 키이므로 건드리지 않는다.
   function onkeydown(e: KeyboardEvent) {
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter') e.preventDefault();
+    if (e.key === 'Enter') { e.preventDefault(); apply(submitSentence()); }
   }
   function onbeforeinput(e: InputEvent) {
     if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault();

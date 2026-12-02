@@ -164,12 +164,13 @@ async function saveProgress(): Promise<void> {
 const tail = (x: string) => Array.from(x).slice(-8).join('');
 
 /** 입력칸의 값이 바뀔 때마다 부른다. 'clear' 면 입력칸을 비워야 한다(문장 완료). */
-export function handleInput(raw: string): 'clear' | 'keep' {
+export function handleInput(raw: string): 'clear' | 'keep' | { set: string } {
   const s = session;
   if (!s || s.finished || phase !== 'practice') return 'keep';
-  const before = lastVal, now = normalizeValue(raw);
+  const before = lastVal;
+  const res: InputResult = s.input(normalizeValue(raw), performance.now());
+  const now = s.value;
   lastVal = now;
-  const res: InputResult = s.input(now, performance.now());
   if (res.kind === 'lang') setNotice('lang', T.langMismatch[s.lang]);
   else if (res.kind === 'auto') setNotice('auto', T.auto + T.autoDetail(tail(before), tail(now)));
   else if ((res.kind === 'key' || res.kind === 'back') && notice.kind === 'lang') setNotice('', '');
@@ -181,7 +182,12 @@ export function handleInput(raw: string): 'clear' | 'keep' {
     return 'clear';
   }
   sync();
-  return 'keep';
+  return now === raw ? 'keep' : { set: now };
+}
+
+/** Enter: 입력이 문장과 같으면 스페이스를 친 것처럼 문장을 마친다. */
+export function submitSentence(): 'clear' | 'keep' | { set: string } {
+  return lastVal ? handleInput(lastVal + ' ') : 'keep';
 }
 
 async function finish(): Promise<void> {

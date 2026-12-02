@@ -78,3 +78,20 @@ describe('오타가 있어도 마칠 수 있다', () => {
     expect(s.idx).toBe(0);
   });
 });
+
+describe('자동 수정으로 고쳐진 오타', () => {
+  it('입력기가 고친 오타는 오타 집계에서 뺀다', () => {
+    const s = new Session({ lang: 'en', sentences: ['hello world.'], now: 0 });
+    for (const v of ['h', 'he', 'hel', 'helk']) s.input(v, 1);
+    expect(s.agg.errors).toBe(1);
+    expect(s.input('hello', 2).kind).toBe('auto');
+    expect(s.agg.errors).toBe(0);
+    expect(Object.values(s.agg.byType).reduce((x, y) => x + y, 0)).toBe(0);
+    expect(s.agg.keystrokes).toBe(5);
+  });
+  it('직접 지운 오타는 오타로 남는다', () => {
+    const s = new Session({ lang: 'en', sentences: ['hello world.'], now: 0 });
+    for (const v of ['h', 'he', 'hel', 'helk', 'hel', 'hell']) s.input(v, 1);
+    expect(s.agg.errors).toBe(1);
+  });
+});

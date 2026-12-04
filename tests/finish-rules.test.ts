@@ -95,3 +95,25 @@ describe('자동 수정으로 고쳐진 오타', () => {
     expect(s.agg.errors).toBe(1);
   });
 });
+
+describe('연속 공백 무시', () => {
+  const mk2 = () => new Session({ lang: 'ko', sentences: ['가 나.'], now: 0 });
+  it('켜 두면(기본) 연속 스페이스가 하나로 보이고 오타로 세지 않는다', () => {
+    const s = mk2();
+    s.input('가', 1);
+    s.input('가 ', 2);
+    s.input('가  ', 3);
+    expect(s.value).toBe('가 ');
+    s.input('가   나', 4);
+    expect(s.value).toBe('가 나');
+    expect(s.agg.errors).toBe(0);
+  });
+  it('끄면 연속 스페이스를 입력한 그대로 본다', () => {
+    const s = mk2();
+    s.ignoreExtraSpaces = false;
+    s.input('가 ', 1);
+    s.input('가  ', 2);
+    expect(s.value).toBe('가  ');
+    expect(s.agg.errors).toBe(1);
+  });
+});

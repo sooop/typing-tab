@@ -24,6 +24,8 @@ export class Session {
   lastTs!: number | null;
   /** 마지막 input() 이 받아들인 값(앞 공백과 완료용 스페이스를 걷어내고 연속 스페이스를 구두점으로 바꾼 것) */
   value = '';
+  /** 연속 스페이스를 하나로 본다(예문에는 연속 공백이 없다). 입력 중에도 바꿀 수 있다. */
+  ignoreExtraSpaces = true;
   /** 오타로 센 자리(토큰 위치)별 집계 내역 */
   errs = new Map<number, ErrRec>();
 
@@ -56,6 +58,7 @@ export class Session {
     if (/ {2}$/.test(value) && PUNCT.test(this.tokens[last] || '') && tokenize(value.slice(0, -2)).length === last) {
       value = value.slice(0, -2) + this.tokens[last];
     }
+    if (this.ignoreExtraSpaces) value = value.replace(/ {2,}/g, ' ');
     // 끝의 스페이스(또는 Enter)로 문장을 마친다. 오타가 있어도 문장 길이에 닿았거나 끝 구두점까지 쳤으면 마칠 수 있다(오타는 이미 집계했다).
     let submit = false;
     if (/ $/.test(value) && value.trim() !== '') {

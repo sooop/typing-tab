@@ -175,6 +175,7 @@ function runScenario(lang: Lang, seed: number) {
 
   const oldS = new O.Session({ lang, device, sentences: sentences.slice(), now: ts });
   const newS = new N.Session({ lang, device, sentences: sentences.slice(), now: ts, orient });
+  newS.ignoreExtraSpaces = false; // 옛 구현과 같은 규칙으로 비교한다
   expect(newS.view()).toEqual(oldS.view());
 
   let st = targetOf(sentences[0]);

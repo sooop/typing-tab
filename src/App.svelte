@@ -65,13 +65,13 @@
 <div class="shell" inert={nav.drawer}>
   <TopBar />
   <main>
-    <div id="view-practice" class="pane" role="tabpanel" aria-labelledby="tab-practice" hidden={nav.tab !== 'practice'}>
+    <div id="view-practice" class="pane" role="region" aria-label={T.nav.practice} hidden={nav.tab !== 'practice'}>
       <Practice hidden={practice.phase !== 'practice'} />
       {#if practice.phase === 'result' && practice.result}
         <Result rec={practice.result} onagain={restart} onanalysis={() => setTab('analysis')} />
       {/if}
     </div>
-    <div id="view-analysis" class="pane scroll" role="tabpanel" aria-labelledby="tab-analysis" hidden={nav.tab !== 'analysis'}>
+    <div id="view-analysis" class="pane scroll" role="region" aria-label={T.nav.analysis} hidden={nav.tab !== 'analysis'}>
       {#if nav.tab === 'analysis'}<Analysis onpractice={() => setTab('practice')} />{/if}
     </div>
   </main>

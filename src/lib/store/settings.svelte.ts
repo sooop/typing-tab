@@ -2,14 +2,23 @@
 export type Lang = 'ko' | 'en';
 export type Theme = 'system' | 'light' | 'dark';
 export type Device = 'air' | 'mini';
+/** 한 판의 문장 수 선택지 */
+export const COUNTS = [5, 10, 20, 50, 100] as const;
+export type Count = (typeof COUNTS)[number];
 
 export interface Settings {
   lang: Lang;
-  count: 5 | 10 | 20;
+  count: Count;
   theme: Theme;
   device: Device;
   /** 애니메이션 켜짐. <html data-anim="off"> 에 연결된다. */
   animations: boolean;
+  /** 아래쪽 입력 줄(친 글자) 표시 */
+  showTyped: boolean;
+  /** 예문에서 조합 중인 글자를 친 모양으로 보인다(입력 줄 표시와 무관) */
+  showComposing: boolean;
+  /** 연속으로 친 스페이스를 하나로 본다 */
+  ignoreExtraSpaces: boolean;
 }
 
 const KEY = 'tp.settings'; // 이전 단일 파일 앱과 같은 키(같은 출처에서 열면 설정이 이어진다)
@@ -21,14 +30,17 @@ function read(): Partial<Settings> {
 function load(): Settings {
   const o = read();
   const d: Settings = {
-    lang: 'ko', count: 10, theme: 'system', animations: true,
+    lang: 'ko', count: 10, theme: 'system', animations: true, showTyped: true, showComposing: true, ignoreExtraSpaces: true,
     device: typeof window !== 'undefined' && window.innerWidth >= 1156 ? 'air' : 'mini',
   };
   if (o.lang === 'ko' || o.lang === 'en') d.lang = o.lang;
-  if (o.count === 5 || o.count === 10 || o.count === 20) d.count = o.count;
+  if (COUNTS.includes(o.count as Count)) d.count = o.count as Count;
   if (o.theme === 'system' || o.theme === 'light' || o.theme === 'dark') d.theme = o.theme;
   if (o.device === 'air' || o.device === 'mini') d.device = o.device;
   if (typeof o.animations === 'boolean') d.animations = o.animations;
+  if (typeof o.showTyped === 'boolean') d.showTyped = o.showTyped;
+  if (typeof o.ignoreExtraSpaces === 'boolean') d.ignoreExtraSpaces = o.ignoreExtraSpaces;
+  if (typeof o.showComposing === 'boolean') d.showComposing = o.showComposing;
   return d;
 }
 
@@ -49,7 +61,7 @@ function apply() {
 export function initSettings(): void {
   $effect.root(() => {
     $effect(() => {
-      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations];
+      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations, settings.showTyped, settings.showComposing, settings.ignoreExtraSpaces];
       save();
       apply();
     });

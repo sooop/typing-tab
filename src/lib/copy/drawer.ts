@@ -13,12 +13,15 @@ const formatHint = `이전 앱이나 이 앱에서 내보낸 JSON 파일(${MAX_M
 
 export const DRAWER = {
   title: '기록과 설정',
+  nav: { toAnalysis: '분석 보기', toPractice: '연습으로 돌아가기' },
   settings: {
     heading: '설정',
     theme: { label: '화면 색', system: '시스템', light: '밝게', dark: '어둡게' },
     count: { label: '한 판의 문장 수' },
-    device: { label: '사용 중인 기기' },
-    animations: { label: '애니메이션', hint: '켜면 창과 목록이 움직이며 나타나고 사라집니다.' },
+    composing: { label: '입력문 표시', orig: '원문', typed: '입력문' },
+    showTyped: { label: '입력 줄 표시' },
+    ignoreExtraSpaces: { label: '연속 공백 무시' },
+    reduceMotion: { label: '동작 줄이기' },
   },
   history: {
     heading: '내역',

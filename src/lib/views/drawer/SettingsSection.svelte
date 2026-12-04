@@ -1,8 +1,11 @@
 <script lang="ts">
   import Seg from '$lib/components/Seg.svelte';
   import Switch from '$lib/components/Switch.svelte';
-  import { DEVICES } from '$lib/core';
-  import { settings, type Theme, type Device } from '$lib/store/settings.svelte';
+  import { nav } from '$lib/state/nav.svelte';
+  import { switchLang } from '$lib/state/practice.svelte';
+  import type { Lang } from '$lib/core';
+  import { PRACTICE_COPY as T } from '$lib/copy/practice';
+  import { settings, COUNTS, type Theme, type Count } from '$lib/store/settings.svelte';
   import { DRAWER } from '$lib/copy/drawer';
 
   const S = DRAWER.settings;
@@ -12,26 +15,35 @@
     { value: 'dark', label: S.theme.dark },
   ];
   // 문장 수를 바꿀 때 아직 시작 전인 연습을 새 문장으로 다시 뽑는 일은 연습 화면이 settings.count 에 반응해서 한다.
-  const counts = [5, 10, 20].map((v) => ({ value: String(v), label: String(v) }));
-  const devices = (Object.keys(DEVICES) as Device[]).map((v) => ({ value: v, label: DEVICES[v].name }));
+  const counts = COUNTS.map((v) => ({ value: String(v), label: String(v) }));
+  const langs = [{ value: 'ko', label: T.nav.ko }, { value: 'en', label: T.nav.en }];
+  const composing = [{ value: 'orig', label: S.composing.orig }, { value: 'typed', label: S.composing.typed }];
+  /** 서랍을 닫고(닫히면) fn 을 실행한다 */
+  let { go }: { go: (fn: () => void) => void } = $props();
   const uid = $props.id();
 </script>
 
 <section aria-labelledby="{uid}-h">
   <h3 id="{uid}-h">{S.heading}</h3>
   <div class="field">
+    <span class="name">{T.nav.lang}</span>
+    <Seg label={T.nav.lang} small options={langs} value={settings.lang} onchange={(v) => go(() => void switchLang(v as Lang, nav.tab === 'practice'))} />
+  </div>
+  <div class="field">
     <span class="name">{S.theme.label}</span>
     <Seg label={S.theme.label} small options={themes} value={settings.theme} onchange={(v) => (settings.theme = v as Theme)} />
   </div>
   <div class="field">
     <span class="name">{S.count.label}</span>
-    <Seg label={S.count.label} small options={counts} value={String(settings.count)} onchange={(v) => (settings.count = Number(v) as 5 | 10 | 20)} />
+    <Seg label={S.count.label} small options={counts} value={String(settings.count)} onchange={(v) => (settings.count = Number(v) as Count)} />
   </div>
   <div class="field">
-    <span class="name">{S.device.label}</span>
-    <Seg label={S.device.label} small options={devices} value={settings.device} onchange={(v) => (settings.device = v as Device)} />
+    <span class="name">{S.composing.label}</span>
+    <Seg label={S.composing.label} small options={composing} value={settings.showComposing ? 'typed' : 'orig'} onchange={(v) => (settings.showComposing = v === 'typed')} />
   </div>
-  <Switch label={S.animations.label} hint={S.animations.hint} checked={settings.animations} onchange={(v) => (settings.animations = v)} />
+  <Switch label={S.showTyped.label} checked={settings.showTyped} onchange={(v) => (settings.showTyped = v)} />
+  <Switch label={S.ignoreExtraSpaces.label} checked={settings.ignoreExtraSpaces} onchange={(v) => (settings.ignoreExtraSpaces = v)} />
+  <Switch label={S.reduceMotion.label} checked={!settings.animations} onchange={(v) => (settings.animations = !v)} />
 </section>
 
 <style>

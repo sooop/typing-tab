@@ -1,5 +1,4 @@
 // 앱 껍데기·연습·결과 화면의 문구. 코드 곳곳에 흩어 쓰지 않고 여기서만 고친다(수치는 상수에서 가져온다).
-import type { Lang } from '$lib/core';
 
 /** 입력이 비어 있어도 이 시간(ms)을 넘기기 전에는 '불러오는 중' 을 보이지 않는다 */
 export const LOADING_DELAY_MS = 150;
@@ -36,20 +35,15 @@ export const PRACTICE_COPY = {
     accuracy: '정확도',
     sentence: '문장',
     /** 단추 라벨: 완료한 문장이 있으면 결과로 가고, 없으면 새 문장으로 다시 시작한다 */
+    /** 단추에 보이는 글자 */
+    end: '끝내기',
     endWithResult: '그만하고 결과 보기',
     endRestart: '새 문장으로 다시 시작',
   },
   inputLabel: '입력',
   inputAria: '연습 입력',
-  idle: '화면을 눌러 입력하기',
   loading: '문장을 불러오는 중…',
   loadFail: '문장을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
-  langMismatch: {
-    ko: '한글 문장인데 영어로 입력되고 있습니다. 키보드를 한글로 바꿔 주세요.',
-    en: '영어 문장인데 한글로 입력되고 있습니다. 키보드를 영어로 바꿔 주세요.',
-  } satisfies Record<Lang, string>,
-  over: '입력이 문장보다 깁니다. 지워서 맞춰 주세요.',
-  /** 자동 수정 안내 뒤에 붙는 직전·현재 글자 */
   // ---- 결과 ----
   result: {
     title: '연습 결과',
@@ -66,5 +60,8 @@ export const PRACTICE_COPY = {
     autoFixes: (n: number) => `자동 수정이나 예측 입력이 ${n}건 있었습니다.`,
     again: '다시 시작',
     toAnalysis: '분석 보기',
+    /** 단축키 안내(버튼 옆 작은 표시) */
+    keyAgain: 'Tab',
+    keyAnalysis: 'Esc',
   },
 } as const;

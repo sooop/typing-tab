@@ -8,6 +8,7 @@
   import { panelFx, backdropFx, slideFx } from '$lib/motion/motion.svelte';
   import { DRAWER } from '$lib/copy/drawer';
   import { C } from '$lib/copy/common';
+  import NavSection from './drawer/NavSection.svelte';
   import SettingsSection from './drawer/SettingsSection.svelte';
   import HistoryList from './drawer/HistoryList.svelte';
   import BackupSection from './drawer/BackupSection.svelte';
@@ -88,6 +89,12 @@
     askDiscard = false;
     onclose();
   }
+  /** 메뉴 안의 화면 이동·언어 전환: 서랍을 닫은 뒤 실행한다. 붙여넣던 내용이 있으면 먼저 버릴지 묻고, 이동은 하지 않는다. */
+  function go(fn: () => void) {
+    if (draft.trim()) { requestClose(); return; }
+    finishClose();
+    void tick().then(fn);
+  }
   async function keepEditing() {
     askDiscard = false;
     await tick();
@@ -143,7 +150,8 @@
       <IconButton icon="close" label={C.close} shortcut="Esc" onclick={requestClose} />
     </header>
     <div class="body">
-      <SettingsSection />
+      <SettingsSection {go} />
+      <NavSection {go} />
       <HistoryList />
       <BackupSection bind:this={backup} bind:draft onstatus={(s) => (status = s)} />
       <ClearAll bind:this={clear} ondone={async () => { await tick(); panelEl?.querySelector<HTMLElement>('[data-empty]')?.focus({ preventScroll: true }); }} />

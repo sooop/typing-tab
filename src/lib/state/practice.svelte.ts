@@ -6,13 +6,13 @@ import type { InputResult, Lang, SessionRecord, SessionView } from '$lib/core';
 import { addSessions } from '$lib/store/sessions.svelte';
 import { settings } from '$lib/store/settings.svelte';
 import { toast } from '$lib/ui/toast.svelte';
+import { noteKey, resetPace } from './pace';
 import { fmtPct, fmtSpeed, speedUnit } from '$lib/format';
 import { LOADING_DELAY_MS, PRACTICE_COPY as T } from '$lib/copy/practice';
 import { STORAGE_COPY } from '$lib/copy/storage';
 
 export type Phase = 'practice' | 'result';
 export type Load = 'loading' | 'ready' | 'error';
-export interface Notice { kind: '' | 'lang' | 'auto' | 'over'; text: string }
 export interface Stats { speed: string; acc: string; /** 지금 치는 문장의 번호(1부터) */ done: number; /** 끝낸 문장 수 */ completed: number; total: number; unit: string }
 
 const EMPTY_STATS: Stats = { speed: '–', acc: '–', done: 0, completed: 0, total: 0, unit: speedUnit('ko') };
@@ -22,9 +22,10 @@ let load = $state<Load>('loading');
 let slow = $state(false);
 let view = $state.raw<SessionView | null>(null);
 let text = $state('');
+/** 글자별 완성 비율(0~1): 그 글자를 이루는 키 수 중 지금까지 친 수. 입력 중인 글자의 진하기에 쓴다. */
+let prog = $state.raw<number[]>([]);
 let typed = $state('');
 let stats = $state.raw<Stats>(EMPTY_STATS);
-let notice = $state.raw<Notice>({ kind: '', text: '' });
 let result = $state.raw<SessionRecord | null>(null);
 let dirty = $state(false);
 /** 새 판이 시작될 때마다 1 씩 늘어난다(입력칸을 비우라는 신호). */
@@ -41,9 +42,9 @@ export const practice = {
   get slow() { return slow; },
   get view() { return view; },
   get text() { return text; },
+  get prog() { return prog; },
   get typed() { return typed; },
   get stats() { return stats; },
-  get notice() { return notice; },
   get result() { return result; },
   /** 입력이 한 글자라도 있거나 완료한 문장이 있는 판. 새 버전을 적용하면 이 판이 사라진다. */
   get dirty() { return dirty; },
@@ -88,14 +89,13 @@ function pool(lang: Lang): Promise<readonly string[]> {
 
 function clearSlow() { clearTimeout(slowTimer); slowTimer = undefined; slow = false; }
 
-function setNotice(kind: Notice['kind'], msg: string) { notice = { kind, text: msg }; }
-
 function sync(): void {
   const s = session;
   if (!s) return;
   const a = s.agg, total = s.sentences.length;
   view = s.view();
   text = s.text;
+  prog = s.ranges.map(([a, b]) => Math.max(0, Math.min(s.prev.length - a, b - a)) / (b - a));
   typed = lastVal;
   stats = {
     speed: a.sentences ? fmtSpeed(speedOf(s.lang, a)) : '–',
@@ -106,15 +106,13 @@ function sync(): void {
     unit: speedUnit(s.lang),
   };
   dirty = phase === 'practice' && !s.finished && s.started;
-  if (view.overflow) { if (notice.kind !== 'over') setNotice('over', T.over); }
-  else if (notice.kind === 'over') setNotice('', '');
 }
 
 function begin(words: readonly string[]): void {
   const orient = typeof matchMedia === 'function' && matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
   session = new Session({ lang: settings.lang, sentences: pickSentences(words, settings.count), device: settings.device, orient });
   lastVal = ''; typed = '';
-  setNotice('', '');
+  resetPace();
   clearSlow();
   load = 'ready'; phase = 'practice'; result = null; active = true;
   epoch++; seq++;
@@ -129,7 +127,6 @@ export function startPractice(): Promise<void> {
   const hit = cache.get(lang);
   if (hit) { begin(hit); return Promise.resolve(); }
   session = null; active = false; view = null; text = ''; typed = ''; lastVal = ''; dirty = false; stats = { ...EMPTY_STATS, unit: speedUnit(lang) };
-  setNotice('', '');
   load = 'loading';
   clearSlow();
   slowTimer = setTimeout(() => { if (token === my && load === 'loading') slow = true; }, LOADING_DELAY_MS);
@@ -165,13 +162,13 @@ async function saveProgress(): Promise<void> {
 export function handleInput(raw: string): 'clear' | 'keep' | { set: string } {
   const s = session;
   if (!s || s.finished || phase !== 'practice') return 'keep';
+  s.ignoreExtraSpaces = settings.ignoreExtraSpaces;
   const res: InputResult = s.input(normalizeValue(raw), performance.now());
   const now = s.value;
   lastVal = now;
-  if (res.kind === 'lang') setNotice('lang', T.langMismatch[s.lang]);
-  else if ((res.kind === 'key' || res.kind === 'back') && notice.kind === 'lang') setNotice('', '');
+  if (res.kind === 'key' || res.kind === 'auto') noteKey(performance.now());
   if (res.kind === 'complete') {
-    lastVal = ''; setNotice('', '');
+    lastVal = '';
     if (res.finished) { void finish(); return 'clear'; }
     seq++;
     sync();

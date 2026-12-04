@@ -6,6 +6,7 @@
   import type { SessionRecord } from '$lib/core';
   import { fmtDur, fmtPct, fmtSpeed, shortLab, speedUnit } from '$lib/format';
   import { PRACTICE_COPY as T } from '$lib/copy/practice';
+  import { nav } from '$lib/state/nav.svelte';
   import { listFx } from '$lib/motion/motion.svelte';
 
   let { rec, onagain, onanalysis }: { rec: SessionRecord; onagain: () => void; onanalysis: () => void } = $props();
@@ -23,9 +24,25 @@
     { label: R.wrong, big: String(rec.errors), small: R.wrongOf(rec.keystrokes) },
   ]);
 
+  // 단축키: 다시 시작 = Tab · Ctrl+Alt+J, 분석 보기 = Esc · Ctrl+Alt+K.
+  // 결과 화면이 보이고 서랍이 닫혀 있을 때만 동작한다. 한글 조합 중이거나 다른 곳(팝오버 등)이 이미 처리한 키는 건드리지 않는다.
+  function onkeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || nav.tab !== 'practice' || nav.drawer) return;
+    const combo = e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey;
+    const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+    let act: (() => void) | null = null;
+    if ((plain && e.key === 'Tab') || (combo && e.code === 'KeyJ')) act = onagain;
+    else if ((plain && e.key === 'Escape') || (combo && e.code === 'KeyK')) act = onanalysis;
+    if (!act) return;
+    e.preventDefault();
+    act();
+  }
+
   let again = $state<HTMLElement>();
   onMount(() => { again?.querySelector('button')?.focus(); });
 </script>
+
+<svelte:window {onkeydown} />
 
 <div class="view" aria-labelledby="result-title" role="group">
   <div class="result">
@@ -52,8 +69,8 @@
     {#if rec.langSlips}<div class="line">{R.langSlips(rec.langSlips)}</div>{/if}
     {#if rec.autoFixes}<div class="line">{R.autoFixes(rec.autoFixes)}</div>{/if}
     <div class="row" bind:this={again}>
-      <Button variant="primary" onclick={onagain}>{R.again}</Button>
-      <Button onclick={onanalysis}>{R.toAnalysis}</Button>
+      <Button variant="primary" onclick={onagain} aria-keyshortcuts="Tab Control+Alt+J">{R.again}<kbd>{R.keyAgain}</kbd></Button>
+      <Button onclick={onanalysis} aria-keyshortcuts="Escape Control+Alt+K">{R.toAnalysis}<kbd>{R.keyAnalysis}</kbd></Button>
     </div>
   </div>
 </div>
@@ -71,5 +88,7 @@
   .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); font-size: 14px; }
   .chip b { font-weight: 600; font-size: 16px; }
   .line { color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+  kbd { font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid currentColor; border-radius: 5px; opacity: 0.6; }
+  @media (pointer: coarse) { kbd { display: none; } }
   .row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
 </style>

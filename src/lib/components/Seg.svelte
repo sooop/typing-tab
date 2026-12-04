@@ -24,9 +24,10 @@
   function place() {
     const b = box?.querySelector<HTMLButtonElement>(`button[data-v="${CSS.escape(value)}"]`);
     if (!b || !ink) return;
-    ink.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`;
-    ink.style.width = `${b.offsetWidth}px`;
-    ink.style.height = `${b.offsetHeight}px`;
+    const t = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`, w = `${b.offsetWidth}px`, h = `${b.offsetHeight}px`;
+    if (ink.style.transform !== t) ink.style.transform = t;
+    if (ink.style.width !== w) ink.style.width = w;
+    if (ink.style.height !== h) ink.style.height = h;
   }
 
   $effect(() => {

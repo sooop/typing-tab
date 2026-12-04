@@ -4,14 +4,20 @@
 
 let app: HTMLElement | null = null;
 
+// 같은 값을 다시 쓰면 브라우저가 레이아웃을 다시 계산해 상단 바가 깜빡일 수 있어, 바뀐 값만 쓴다.
+let last = '';
 export function fitViewport(): void {
   const vv = window.visualViewport;
   if (!vv || !app) return;
+  const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  const key = `${vv.offsetTop}|${vv.offsetLeft}|${vv.width}|${vv.height}|${kb}`;
+  if (key === last) return;
+  last = key;
   app.style.top = vv.offsetTop + 'px';
   app.style.left = vv.offsetLeft + 'px';
   app.style.width = vv.width + 'px';
   app.style.height = vv.height + 'px';
-  document.documentElement.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');
+  document.documentElement.style.setProperty('--kb', kb + 'px');
 }
 
 let follow = 0;
@@ -28,6 +34,7 @@ function followViewport(ms: number): void {
 /** 앱 시작 때 한 번 부른다. 해제 함수를 돌려준다. */
 export function installViewport(el: HTMLElement): () => void {
   app = el;
+  last = '';
   const onFocus = () => followViewport(800);
   const vv = window.visualViewport;
   vv?.addEventListener('resize', fitViewport);

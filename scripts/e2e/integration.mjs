@@ -70,8 +70,10 @@ async function run(label, deviceName) {
   check(`${label}: 닫힌 뒤 포커스가 열기 단추로`, /기록과 설정/.test(back), back);
 
   // 분석
-  await page.getByRole('tab', { name: '분석' }).tap();
-  await page.waitForTimeout(500);
+  await menu.tap();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: '분석 보기' }).tap();
+  await page.waitForTimeout(800);
   await page.screenshot({ path: join(OUT, `${label}-5-analysis.png`), fullPage: false });
 
   // 새로고침 후 기록 유지

@@ -38,6 +38,13 @@ const metrics = (p) => p.evaluate(() => {
   const root = document.documentElement;
   return { sw: root.scrollWidth, iw: innerWidth, bodySw: document.body.scrollWidth, appSw: document.getElementById('app').scrollWidth, smallTargets: small };
 });
+/** 메뉴(기록과 설정 서랍)를 열고 안의 항목을 눌러 서랍을 닫는다. 언어 전환과 화면 이동은 메뉴 안에 있다. */
+async function menuClick(p, role, name) {
+  await p.getByRole('button', { name: /기록과 설정/ }).click();
+  await p.waitForTimeout(500);
+  await p.getByRole(role, { name }).click();
+  await p.waitForTimeout(500);
+}
 const steps = {};
 
 steps.first = async () => {
@@ -118,8 +125,7 @@ steps.lang = async () => {
   const { ctx, p } = await open(land, 'lang');
   await typeSentence(p); await p.waitForTimeout(150);
   say('lang before:', await sentence(p));
-  await p.getByRole('radio', { name: 'English' }).click();
-  await p.waitForTimeout(500);
+  await menuClick(p, 'radio', 'English');
   const s = await sentence(p);
   say('lang after switch to en:', s, '| progress:', await prog(p), '| badge:', await p.evaluate(() => document.querySelector('.badge')?.textContent ?? '(none)'));
   say('lang focus:', await p.evaluate(() => document.activeElement?.tagName));
@@ -127,32 +133,22 @@ steps.lang = async () => {
   await typeSentence(p); await p.waitForTimeout(100);
   say('lang en typing progress:', await prog(p));
   // 분석 탭에서 언어 전환 → 돌아오면 새 언어 판
-  await p.getByRole('tab', { name: '분석' }).click();
-  await p.waitForTimeout(500);
+  await menuClick(p, 'button', '분석 보기');
   await shot(p, 'lang-analysis');
-  await p.getByRole('radio', { name: '한글' }).click();
-  await p.waitForTimeout(300);
-  await p.getByRole('tab', { name: '연습' }).click();
-  await p.waitForTimeout(500);
+  await menuClick(p, 'radio', '한글');
+  await menuClick(p, 'button', '연습으로 돌아가기');
   say('lang back on practice: sentence:', await sentence(p), '| progress:', await prog(p), '| focus:', await p.evaluate(() => document.activeElement?.tagName));
   await ctx.close();
 };
 
 steps.tabs = async () => {
   const { ctx, p } = await open(land, 'tabs');
-  await p.getByRole('tab', { name: '분석' }).click();
-  await p.waitForTimeout(500);
+  await menuClick(p, 'button', '분석 보기');
   say('tabs analysis: focus', await p.evaluate(() => document.activeElement?.tagName + ':' + (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)));
   await shot(p, 'tabs-analysis');
   say('tabs analysis metrics', JSON.stringify(await metrics(p)));
-  await p.getByRole('tab', { name: '연습' }).click();
-  await p.waitForTimeout(400);
+  await menuClick(p, 'button', '연습으로 돌아가기');
   say('tabs practice: focus', await p.evaluate(() => document.activeElement?.tagName), '| mo-soft-in:', await p.evaluate(() => document.getElementById('view-practice').classList.contains('mo-soft-in')));
-  // 키보드 방향키로 탭 이동
-  await p.getByRole('tab', { name: '연습' }).focus();
-  await p.keyboard.press('ArrowRight');
-  await p.waitForTimeout(300);
-  say('tabs arrow: selected', await p.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').textContent));
   await ctx.close();
 };
 

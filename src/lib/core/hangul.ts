@@ -44,3 +44,57 @@ export function tokenizeWithMap(str: string): { tokens: string[]; ranges: [numbe
   }
   return { tokens, ranges };
 }
+
+// ---------- 화면용: 낱자모를 글자로 합치기 ----------
+// 한글 조합이 끊기면(포커스를 잃거나 입력칸을 눌렀을 때) 입력칸에 'ㅎㅏ' 처럼 낱자모가 남는다. 판정은 이것을 같은 키 순서로 보지만,
+// 화면에는 갈라져 보이고 글자 위치도 어긋나므로, 보여 줄 때만 이어진 낱자모를 글자로 합친다. 판정과 집계에는 쓰지 않는다.
+const COMBO_V: Record<string, string> = { 'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ', 'ㅜㅓ': 'ㅝ', 'ㅜㅔ': 'ㅞ', 'ㅜㅣ': 'ㅟ', 'ㅡㅣ': 'ㅢ' };
+const COMBO_F: Record<string, string> = { 'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ', 'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ', 'ㄹㅅ': 'ㄽ', 'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ', 'ㅂㅅ': 'ㅄ' };
+const isCons = (c: string) => CHO.includes(c) || JONG.includes(c);
+const isVow = (c: string) => JUNG.includes(c);
+const isJamo = (c: string) => c >= 'ㄱ' && c <= 'ㅣ';
+
+export function composeJamo(str: string): string {
+  const chars = Array.from(str);
+  let out = '';
+  let cho = '', jung = '', jong = '';
+  const syl = (): string => {
+    if (!cho) return jung + jong;
+    if (!jung) return cho + jong;
+    return String.fromCharCode(0xac00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong));
+  };
+  const flush = () => { out += syl(); cho = jung = jong = ''; };
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i];
+    if (!isJamo(c) || (!isCons(c) && !isVow(c))) { flush(); out += c; continue; }
+    if (isVow(c)) {
+      if (!cho) { flush(); jung = c; continue; }
+      if (!jung) { jung = c; continue; }
+      if (!jong) {
+        const m = COMBO_V[jung + c];
+        if (m) { jung = m; continue; }
+        flush(); jung = c; continue;
+      }
+      // 받침이 있는데 모음이 오면 받침(겹받침이면 뒤쪽)이 다음 글자의 초성이 된다
+      const compound = Object.entries(COMBO_F).find(([, v]) => v === jong);
+      let carry = jong;
+      if (compound) { jong = compound[0][0]; carry = compound[0][1]; } else jong = '';
+      flush();
+      cho = carry; jung = c;
+      continue;
+    }
+    // 자음
+    if (!cho && !jung) { if (CHO.includes(c)) cho = c; else { flush(); out += c; } continue; }
+    if (cho && !jung) { flush(); if (CHO.includes(c)) cho = c; else out += c; continue; }
+    if (!jong) {
+      if (JONG.includes(c)) jong = c; else { flush(); cho = c; }
+      continue;
+    }
+    const m = COMBO_F[jong + c];
+    if (m) { jong = m; continue; }
+    flush();
+    if (CHO.includes(c)) cho = c; else out += c;
+  }
+  flush();
+  return out;
+}

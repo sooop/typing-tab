@@ -27,7 +27,7 @@
   // 단축키: 다시 시작 = Tab · Ctrl+Alt+J, 분석 보기 = Esc · Ctrl+Alt+K.
   // 결과 화면이 보이고 서랍이 닫혀 있을 때만 동작한다. 한글 조합 중이거나 다른 곳(팝오버 등)이 이미 처리한 키는 건드리지 않는다.
   function onkeydown(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || nav.tab !== 'practice' || nav.drawer) return;
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || nav.analysis || nav.drawer) return;
     const combo = e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey;
     const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
     let act: (() => void) | null = null;

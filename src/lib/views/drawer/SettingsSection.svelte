@@ -1,7 +1,6 @@
 <script lang="ts">
   import Seg from '$lib/components/Seg.svelte';
   import Switch from '$lib/components/Switch.svelte';
-  import { nav } from '$lib/state/nav.svelte';
   import { switchLang } from '$lib/state/practice.svelte';
   import type { Lang } from '$lib/core';
   import { PRACTICE_COPY as T } from '$lib/copy/practice';
@@ -27,7 +26,7 @@
   <h3 id="{uid}-h">{S.heading}</h3>
   <div class="field">
     <span class="name">{T.nav.lang}</span>
-    <Seg label={T.nav.lang} small options={langs} value={settings.lang} onchange={(v) => go(() => void switchLang(v as Lang, nav.tab === 'practice'))} />
+    <Seg label={T.nav.lang} small options={langs} value={settings.lang} onchange={(v) => go(() => void switchLang(v as Lang))} />
   </div>
   <div class="field">
     <span class="name">{S.theme.label}</span>

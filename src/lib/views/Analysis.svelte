@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 분석 화면: 기기 필터, 숫자 카드, 키별 오타율 히트맵과 순위 표, 쉬프트 요약, 최근 판 추이.
+  // 분석 내용(분석 창 안에 들어간다): 기기 필터, 숫자 카드, 키별 오타율 히트맵과 순위 표, 쉬프트 요약, 최근 판 추이.
   // 현재 언어(settings.lang)의 기록만 다룬다. 계산은 core 가 하고, 이 화면은 호출만 한다.
   import { aggregate } from '$lib/core';
   import type { DeviceId } from '$lib/core';
@@ -98,7 +98,7 @@
 </div>
 
 <style>
-  /* 가로 폭은 App 의 스크롤 영역이 정한다(좌우 여백 포함). 이 화면은 하단 여백만 둔다. */
+  /* 가로 폭과 스크롤은 분석 창(AnalysisSheet)이 정한다. 여기는 하단 여백만 둔다. */
   .an { width: min(1100px, 100%); min-width: 0; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 32px; }
   .body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
   h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }

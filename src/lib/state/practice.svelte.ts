@@ -205,17 +205,18 @@ export function restart(): void {
   void startPractice();
 }
 
-/** 언어를 바꾼다. 연습 중이고 완료한 문장이 있으면 그 기록을 저장한 뒤 새 연습을 시작한다(분석 탭이면 값만 바꾼다). */
-export async function switchLang(lang: Lang, onPracticeTab: boolean): Promise<void> {
+/** 언어를 바꾼다. 연습 중이고 완료한 문장이 있으면 그 기록을 저장한 뒤 새 연습을 시작한다*/
+export async function switchLang(lang: Lang): Promise<void> {
   if (lang === settings.lang) return;
   // 기록은 이 줄에서 바로 떠 둔다(saveProgress 는 첫 await 전까지 동기). 저장이 끝나기를 기다리지 않고 화면부터 바꾼다.
-  const saving = onPracticeTab ? saveProgress() : undefined;
+  const saving = saveProgress();
   settings.lang = lang;
-  if (onPracticeTab) { focusSoon(); await startPractice(); }
+  focusSoon();
+  await startPractice();
   await saving;
 }
 
-/** 분석에서 연습으로 돌아왔을 때: 그 사이 언어가 바뀌었으면 이전 판을 저장하고 새로 시작한다. */
+/** 분석 창을 닫고 연습으로 돌아왔을 때: 그 사이 언어가 바뀌었으면 이전 판을 저장하고 새로 시작한다. */
 export async function resumePractice(): Promise<void> {
   if (phase !== 'practice') return;
   if (session && session.lang !== settings.lang) {

@@ -1,14 +1,14 @@
 <script lang="ts">
-  // 앱 껍데기: 상단 바 + 화면(연습·결과·분석) + 설정 서랍 + 토스트.
-  // 연습 화면은 탭을 오가도 계속 살려 둔다(입력칸의 조합 중인 글자와 진행 중인 판을 잃지 않도록 숨기기만 한다).
+  // 앱 껍데기: 상단 바 + 화면(연습·결과) + 설정 서랍 + 분석 창 + 토스트.
+  // 분석은 화면 전환이 아니라 연습 위에 겹쳐 뜨는 창이라, 연습 화면은 입력칸의 조합 중인 글자와 진행 중인 판을 그대로 유지한다.
   import { onMount, tick } from 'svelte';
   import TopBar from '$lib/components/TopBar.svelte';
   import Toasts from '$lib/ui/Toasts.svelte';
   import Practice from '$lib/views/Practice.svelte';
   import Result from '$lib/views/Result.svelte';
-  import Analysis from '$lib/views/Analysis.svelte';
+  import AnalysisSheet from '$lib/views/AnalysisSheet.svelte';
   import SettingsDrawer from '$lib/views/SettingsDrawer.svelte';
-  import { nav, closeDrawer, setTab } from '$lib/state/nav.svelte';
+  import { nav, closeDrawer, openAnalysis, closeAnalysis } from '$lib/state/nav.svelte';
   import { practice, startPractice, focusSoon, restart } from '$lib/state/practice.svelte';
   import { initSessions, reloadSessions } from '$lib/store/sessions.svelte';
   import { pwa } from '$lib/pwa.svelte';
@@ -39,13 +39,13 @@
     if (pwa.offlineReady && !offlineShown) { offlineShown = true; toast(T.offlineReady); }
   });
 
-  // 화면이 바뀔 때 새로 보이는 쪽을 이동 없이 흐리게 띄운다(처음 그릴 때는 재생하지 않는다)
+  // 연습↔결과가 바뀔 때 새로 보이는 쪽을 이동 없이 흐리게 띄운다(처음 그릴 때는 재생하지 않는다)
   let firstView = true;
   $effect(() => {
-    void [nav.tab, practice.phase];
+    void practice.phase;
     if (firstView) { firstView = false; return; }
     void tick().then(() => {
-      const el = document.getElementById(nav.tab === 'analysis' ? 'view-analysis' : 'view-practice');
+      const el = document.getElementById('view-practice');
       if (!el) return;
       el.classList.remove('mo-soft-in');
       void el.offsetWidth;
@@ -62,27 +62,24 @@
   }
 </script>
 
-<div class="shell" inert={nav.drawer}>
+<div class="shell" inert={nav.drawer || nav.analysis}>
   <TopBar />
   <main>
-    <div id="view-practice" class="pane" role="region" aria-label={T.nav.practice} hidden={nav.tab !== 'practice'}>
+    <div id="view-practice" class="pane" role="region" aria-label={T.nav.practice}>
       <Practice hidden={practice.phase !== 'practice'} />
       {#if practice.phase === 'result' && practice.result}
-        <Result rec={practice.result} onagain={restart} onanalysis={() => setTab('analysis')} />
+        <Result rec={practice.result} onagain={restart} onanalysis={openAnalysis} />
       {/if}
-    </div>
-    <div id="view-analysis" class="pane scroll" role="region" aria-label={T.nav.analysis} hidden={nav.tab !== 'analysis'}>
-      {#if nav.tab === 'analysis'}<Analysis onpractice={() => setTab('practice')} />{/if}
     </div>
   </main>
 </div>
 
 <SettingsDrawer open={nav.drawer} onclose={onDrawerClose} />
+<AnalysisSheet open={nav.analysis} onclose={closeAnalysis} />
 <Toasts />
 
 <style>
   .shell { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
   .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .pane.scroll { padding: 12px var(--safe-r) 12px var(--safe-l); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
 </style>

@@ -75,6 +75,10 @@ async function run(label, deviceName) {
   await page.getByRole('button', { name: '분석 보기' }).tap();
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(OUT, `${label}-5-analysis.png`), fullPage: false });
+  check(`${label}: 분석 창 열림`, (await page.locator('#analysis-sheet').count()) === 1);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  check(`${label}: Esc 로 분석 창 닫힘`, (await page.locator('[role=dialog]').count()) === 0);
 
   // 새로고침 후 기록 유지
   await page.reload({ waitUntil: 'networkidle' });

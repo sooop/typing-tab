@@ -13,7 +13,7 @@ const formatHint = `이전 앱이나 이 앱에서 내보낸 JSON 파일(${MAX_M
 
 export const DRAWER = {
   title: '기록과 설정',
-  nav: { toAnalysis: '분석 보기', toPractice: '연습으로 돌아가기' },
+  nav: { toAnalysis: '분석 보기' },
   settings: {
     heading: '설정',
     theme: { label: '화면 색', system: '시스템', light: '밝게', dark: '어둡게' },

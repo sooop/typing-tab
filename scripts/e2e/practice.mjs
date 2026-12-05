@@ -132,11 +132,12 @@ steps.lang = async () => {
   await shot(p, 'lang-en');
   await typeSentence(p); await p.waitForTimeout(100);
   say('lang en typing progress:', await prog(p));
-  // 분석 탭에서 언어 전환 → 돌아오면 새 언어 판
+  // 분석 창은 연습 위에 겹쳐 뜬다: 열렸다 Esc 로 닫히고, 연습 판은 그대로
   await menuClick(p, 'button', '분석 보기');
   await shot(p, 'lang-analysis');
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(800);
   await menuClick(p, 'radio', '한글');
-  await menuClick(p, 'button', '연습으로 돌아가기');
   say('lang back on practice: sentence:', await sentence(p), '| progress:', await prog(p), '| focus:', await p.evaluate(() => document.activeElement?.tagName));
   await ctx.close();
 };
@@ -147,8 +148,10 @@ steps.tabs = async () => {
   say('tabs analysis: focus', await p.evaluate(() => document.activeElement?.tagName + ':' + (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent)));
   await shot(p, 'tabs-analysis');
   say('tabs analysis metrics', JSON.stringify(await metrics(p)));
-  await menuClick(p, 'button', '연습으로 돌아가기');
-  say('tabs practice: focus', await p.evaluate(() => document.activeElement?.tagName), '| mo-soft-in:', await p.evaluate(() => document.getElementById('view-practice').classList.contains('mo-soft-in')));
+  say('tabs analysis dialog open:', await p.locator('#analysis-sheet').count());
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(800);
+  say('tabs closed dialogs:', await p.locator('[role=dialog]').count(), '| focus:', await p.evaluate(() => document.activeElement?.tagName));
   await ctx.close();
 };
 
@@ -199,12 +202,12 @@ steps.storagefail = async () => {
 steps.update = async () => {
   const { ctx, p } = await open(land, 'update');
   await p.evaluate(async () => { const m = await import('/src/lib/pwa.svelte.ts'); m.pwa.needRefresh = true; });
-  await p.waitForTimeout(400);
+  await p.waitForTimeout(800);
   await shot(p, 'update-idle');
   say('update idle disabled:', await p.evaluate(() => document.querySelector('.chip.note .act').disabled));
   await p.locator('textarea').focus();
   await p.keyboard.insertText('가');
-  await p.waitForTimeout(400);
+  await p.waitForTimeout(800);
   await shot(p, 'update-dirty');
   say('update dirty disabled:', await p.evaluate(() => document.querySelector('.chip.note .act').disabled), '| why:', await p.evaluate(() => document.getElementById('upd-why')?.textContent));
   await ctx.close();

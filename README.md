@@ -19,7 +19,7 @@ iPad 에서 한글·영어 타자를 연습하고 키별 오타 경향을 분석
 ## 구조
 
 - `src/lib/core/` 화면과 무관한 순수 로직(자모 분해, 키 배치, 입력 대조, 집계). `tests/core.parity.test.ts` 가 `legacy/typings.html` 의 원본 로직과 결과가 같은지 비교합니다.
-- `src/lib/data/sentences.ts` 연습 문장(한글 933·영어 1018). 별도 청크로 늦게 읽습니다. 직접 고칩니다.
+- `src/lib/data/sentences.ts` 연습 문장(한글 1333·영어 1018, 카테고리별로 묶음). 별도 청크로 늦게 읽습니다. 카테고리 이름은 `categories.ts`. 문장 안의 `**…**` 는 강조 표시이고 입력에서는 무시합니다.
 - `src/lib/store/` 설정(localStorage)과 기록(IndexedDB → localStorage → 메모리 순 폴백, 최대 1000건).
 - `src/lib/workers/` 가져오기·내보내기·검증을 메인 스레드 밖에서 처리하는 워커. 작은 입력은 왕복 비용 때문에 메인에서 바로 처리하고, 워커를 쓸 수 없으면 같은 함수를 메인에서 실행합니다.
 - `src/lib/views/` 연습·결과·분석 화면과 설정 서랍. `src/lib/components/`·`src/lib/ui/` 공용 부품.

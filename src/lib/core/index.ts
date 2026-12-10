@@ -4,5 +4,6 @@ export { ROWS, DEVICES, SPACE, keyPos, keyOf, keyLabel, neighborInfo, classify }
 export { newAgg, IDLE_CAP, speedOf, accuracyOf, mergeAgg, aggregate, keyStats, worstKeys, confusions, dirName } from './agg';
 export { Session } from './session';
 export { validateSession } from './validate';
-export { pickSentences, loadSentences } from './sentences';
+export { pickSentences, loadSentences, parseEntry } from './sentences';
+export type { Entry } from './sentences';
 export type * from './types';

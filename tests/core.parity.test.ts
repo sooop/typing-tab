@@ -405,15 +405,18 @@ describe('5. validateSession', () => {
 });
 
 describe('6. pickSentences / loadSentences', () => {
-  it('loadSentences 결과가 원본 SENTENCES 와 같다', async () => {
+  it('loadSentences 결과에 원본 SENTENCES 가 모두 들어 있고 카테고리가 붙는다', async () => {
     for (const lang of LANGS) {
-      expect(await loadSentences(lang)).toEqual(O.SENTENCES[lang]);
+      const got = await loadSentences(lang);
+      const texts = new Set(got.map((e) => e.t));
+      for (const t of O.SENTENCES[lang]) expect(texts.has(t), t).toBe(true);
+      expect(got.every((e) => !!e.c)).toBe(true);
     }
   });
 
   it('신(pool 전달)·구(lang 전달) 결과가 같은 시드에서 같다', async () => {
     for (const lang of LANGS) {
-      const pool = await loadSentences(lang);
+      const pool: readonly string[] = O.SENTENCES[lang];
       const sizes = [0, 1, 5, pool.length - 1, pool.length, pool.length + 7, 2 * pool.length + 3];
       const avoids: (Set<string> | undefined)[] = [
         undefined, new Set(pool.slice(0, 50)), new Set(['없는 문장']), new Set(pool),

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // 설정·기록·백업 서랍. 오른쪽에서 밀려 나오는 모달 서랍이다.
+  // 설정·기록·백업 서랍. 메뉴 단추가 있는 왼쪽에서 밀려 나오는 모달 서랍이다.
   // 네이티브 <dialog> 대신 직접 구현한 이유: showModal() 은 top layer 로 올라가 App 의 토스트(되돌리기 단추가 있는 토스트)를 서랍 뒤로 보내고
   // 밖의 요소를 전부 inert 로 만들어 토스트를 누를 수 없게 한다. 서랍 위에 겹친 토스트는 막지 않는 것이 요구라 배경 막기(inert)를 직접 한다.
   import { tick, untrack } from 'svelte';
@@ -142,7 +142,7 @@
   ></div>
   <div
     id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1"
-    bind:this={panelEl} transition:panelFx={{ side: 'right' }}
+    bind:this={panelEl} transition:panelFx={{ side: 'left' }}
     onoutrostart={(e) => { (e.currentTarget as HTMLElement).inert = true; }}
   >
     <header>
@@ -174,9 +174,9 @@
 <style>
   .scrim { position: fixed; inset: 0; z-index: var(--z-scrim); background: var(--scrim); }
   .panel {
-    position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-panel); width: min(440px, calc(100vw - 32px));
-    display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border-left: 1px solid var(--line); box-shadow: var(--shadow);
-    padding-right: env(safe-area-inset-right);
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-panel); width: min(440px, calc(100vw - 32px));
+    display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border-right: 1px solid var(--line); box-shadow: var(--shadow);
+    padding-left: env(safe-area-inset-left);
   }
   header {
     display: flex; align-items: center; gap: 8px; min-height: 52px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px 16px;

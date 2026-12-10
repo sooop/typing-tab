@@ -22,6 +22,7 @@ export const DRAWER = {
     showTyped: { label: '입력 줄 표시' },
     ignoreExtraSpaces: { label: '연속 공백 무시' },
     reduceMotion: { label: '동작 줄이기' },
+    categories: { heading: '문장 카테고리', hint: '켜 둔 카테고리의 문장만 나옵니다. 하나는 켜 두어야 합니다.' },
   },
   history: {
     heading: '내역',

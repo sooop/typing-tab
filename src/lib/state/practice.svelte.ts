@@ -2,7 +2,7 @@
 // 입력칸(textarea)은 비제어다. 한글 조합과 싸우지 않도록 여기서도 값을 읽기만 하고, 문장이 끝났을 때만 비우라고 알린다.
 import { tick } from 'svelte';
 import { Session, accuracyOf, loadSentences, normalizeValue, pickSentences, speedOf } from '$lib/core';
-import type { InputResult, Lang, SessionRecord, SessionView } from '$lib/core';
+import type { Entry, InputResult, Lang, SessionRecord, SessionView } from '$lib/core';
 import { addSessions } from '$lib/store/sessions.svelte';
 import { settings } from '$lib/store/settings.svelte';
 import { toast } from '$lib/ui/toast.svelte';
@@ -34,6 +34,11 @@ let epoch = $state(0);
 let seq = $state(0);
 /** 진행 중인 판(Session)이 있는가. Session 자체는 반응형이 아니므로 따로 둔다. */
 let active = $state(false);
+/** 지금 치는 문장의 카테고리 id 와 강조 구간 */
+let category = $state<string | null>(null);
+let emph = $state.raw<[number, number] | null>(null);
+/** 현재 언어의 문장에 있는 카테고리 id(설정 화면의 목록) */
+let langCats = $state.raw<string[]>([]);
 
 export const practice = {
   get phase() { return phase; },
@@ -53,6 +58,9 @@ export const practice = {
   get ready() { return load === 'ready' && active && phase === 'practice'; },
   /** 완료한 문장이 1개 이상인가(그만하기가 결과로 가는지 다시 시작인지) */
   get hasDone() { return active && stats.completed > 0; },
+  get category() { return category; },
+  get emph() { return emph; },
+  get cats() { return langCats; },
   get lang(): Lang | null { return session ? session.lang : null; },
 };
 
@@ -75,9 +83,10 @@ export function focusSoon(): void {
 }
 
 // ---- 문장 풀 ----
-const cache = new Map<Lang, readonly string[]>();
-const inflight = new Map<Lang, Promise<readonly string[]>>();
-function pool(lang: Lang): Promise<readonly string[]> {
+const cache = new Map<Lang, readonly Entry[]>();
+const inflight = new Map<Lang, Promise<readonly Entry[]>>();
+let byText = new Map<string, Entry>();
+function pool(lang: Lang): Promise<readonly Entry[]> {
   let p = inflight.get(lang);
   if (!p) {
     p = loadSentences(lang);
@@ -95,6 +104,8 @@ function sync(): void {
   const a = s.agg, total = s.sentences.length;
   view = s.view();
   text = s.text;
+  const en = byText.get(s.text);
+  category = en?.c ?? null; emph = en?.em ?? null;
   prog = s.ranges.map(([a, b]) => Math.max(0, Math.min(s.prev.length - a, b - a)) / (b - a));
   typed = lastVal;
   stats = {
@@ -108,7 +119,12 @@ function sync(): void {
   dirty = phase === 'practice' && !s.finished && s.started;
 }
 
-function begin(words: readonly string[]): void {
+function begin(entries: readonly Entry[]): void {
+  byText = new Map(entries.map((e) => [e.t, e]));
+  langCats = [...new Set(entries.map((e) => e.c))];
+  // 켜 둔 카테고리의 문장만 쓴다. 이 언어에 켜진 카테고리가 하나도 없으면 전체에서 뽑는다.
+  const on = entries.filter((e) => !settings.offCats.includes(e.c));
+  const words = (on.length ? on : entries).map((e) => e.t);
   const orient = typeof matchMedia === 'function' && matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
   session = new Session({ lang: settings.lang, sentences: pickSentences(words, settings.count), device: settings.device, orient });
   lastVal = ''; typed = '';
@@ -118,6 +134,11 @@ function begin(words: readonly string[]): void {
   epoch++; seq++;
   sync();
   if (pendingFocus) { pendingFocus = false; void tick().then(focusInput); }
+}
+
+/** 문장 수·카테고리 설정을 바꿨을 때: 아직 한 글자도 안 친 판이면 새 설정으로 다시 뽑는다. */
+export function rerollIfIdle(): void {
+  if (phase === "practice" && session && !session.finished && !session.started) void startPractice();
 }
 
 /** 새 판을 시작한다. 문장을 이미 불러왔으면 바로 시작하고, 아니면 불러온다(150ms 를 넘길 때만 '불러오는 중'). */

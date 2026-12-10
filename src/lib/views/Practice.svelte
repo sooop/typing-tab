@@ -4,10 +4,11 @@
   import Button from '$lib/components/Button.svelte';
   import { practice, handleInput, submitSentence, registerInput, focusInput, retryLoad } from '$lib/state/practice.svelte';
   import { composeJamo } from '$lib/core';
-  import { paceRate } from '$lib/state/pace';
+  import { paceRate, paceHeat } from '$lib/state/pace';
   import { fitViewport } from '$lib/viewport';
   import { PRACTICE_COPY as T } from '$lib/copy/practice';
   import { C } from '$lib/copy/common';
+  import { categoryLabel } from "$lib/data/categories";
   import { settings } from '$lib/store/settings.svelte';
 
   let { hidden = false }: { hidden?: boolean } = $props();
@@ -21,18 +22,36 @@
   $effect(() => {
     if (hidden || !focused || !stageEl || !practice.ready || !settings.animations || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = stageEl;
-    let raf = 0, t0 = performance.now(), pos = 0, rate = paceRate(t0);
+    let raf = 0, t0 = performance.now(), pos = 0, dx = 0, rate = paceRate(t0), heat = 0;
     const frame = (t: number) => {
       const dt = Math.min(t - t0, 100) / 1000;
       t0 = t;
-      rate += (paceRate(t) - rate) * (1 - Math.exp(-dt / 0.5));
+      rate += (paceRate(t) - rate) * (1 - Math.exp(-dt / 0.3));
+      heat += (paceHeat(t) - heat) * (1 - Math.exp(-dt / 0.6));
       pos = (pos + rate * dt) % 1;
       box.style.setProperty('--flow', pos.toFixed(4));
+      // 빨라질수록 점 사이가 넓어진다(14px → 26px). 위치는 칸 단위(0~1)로 모아 두어 간격이 바뀌어도 튀지 않는다.
+      const gap = 14 + heat * 12;
+      dx = (dx + (2.3 + heat * 40) * dt / gap) % 1;
+      box.style.setProperty('--gap', gap.toFixed(2) + 'px');
+      // 점 격자의 기준을 칸의 가운데에 둔다. 간격이 바뀔 때 점이 가운데를 중심으로 퍼지고 왼쪽 위로 쏠리지 않는다.
+      box.style.setProperty('--ox', (box.clientWidth / 2 + dx * gap).toFixed(2) + 'px');
+      box.style.setProperty('--oy', (box.clientHeight / 2 + dx * gap).toFixed(2) + 'px');
+      box.style.setProperty('--pace', heat.toFixed(3));
+      box.style.setProperty('--pace-c', rampColor(heat));
+      box.style.setProperty('--pace-w', Math.min(1, heat * 4).toFixed(3));
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); for (const k of ['--pace', '--pace-c', '--pace-w', '--ox', '--oy', '--gap']) box.style.removeProperty(k); };
   });
+
+  // 속도 색의 단계: 파랑 → 녹색 → 노랑 → 주황
+  const RAMP = [[59, 130, 246], [34, 197, 94], [252, 211, 28], [255, 138, 30]];
+  function rampColor(h: number): string {
+    const x = Math.min(0.9999, Math.max(0, h)) * (RAMP.length - 1), i = Math.floor(x), f = x - i;
+    return `rgb(${RAMP[i].map((v, k) => Math.round(v + (RAMP[i + 1][k] - v) * f)).join(' ')})`;
+  }
 
   onMount(() => { registerInput(el ?? null); return () => registerInput(null); });
 
@@ -90,8 +109,9 @@
       {#if practice.load === 'ready' && practice.view}
         {@const v = practice.view}
         <span class="sr-only" id="sentence-text">{practice.text}</span>
+        {#if practice.category}<div class="cat" aria-hidden="true">{categoryLabel(practice.category)}</div>{/if}
         {#key practice.seq}
-          <div class="sentence mo-soft-in" aria-hidden="true">{#each v.chars as c, i}<span class="ch {c.state}" class:cur={i === v.cur} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{settings.showComposing && (c.state === 'part' || (c.state === 'wrong' && (practice.prog[i] ?? 1) < 1)) && typedChars[i] ? typedChars[i] : c.ch}</span>{/each}</div>
+          <div class="sentence mo-soft-in" aria-hidden="true">{#each v.chars as c, i}<span class="ch {c.state}" class:cur={i === v.cur} class:em={!!practice.emph && i >= practice.emph[0] && i < practice.emph[1]} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{settings.showComposing && (c.state === 'part' || (c.state === 'wrong' && (practice.prog[i] ?? 1) < 1)) && typedChars[i] ? typedChars[i] : c.ch}</span>{/each}</div>
         {/key}
         {#if settings.showTyped}<div class="typed" aria-hidden="true">
           <span class="tag">{T.inputLabel}</span>
@@ -121,17 +141,20 @@
     position: relative; flex: 1 1 auto; min-height: 168px; margin: 8px 0; display: flex; flex-direction: column;
     padding: 28px 20px 36px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-2); overflow: hidden; cursor: text;
     transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+    /* 최근 타수(--pace 0~1)에 따라 회색 → 파랑 → 녹색 → 노랑 → 주황으로 변하는 색(--pace-c). 점 격자와 현재 글자 밑줄이 쓴다. */
+    /* 점은 색을 바꾸지 않고 흐르는 빠르기로만 속도를 나타낸다. 밑줄은 양끝을 배경 쪽으로 많이 옅게, 가운데 빛을 온전한 색으로 해서 색이 변해도 빛이 흐르는 모양이 남는다. */
+    --pace-end: color-mix(in oklab, color-mix(in oklab, var(--ink-3), var(--pace-c, var(--ink-3)) calc(var(--pace-w, 0) * 100%)), var(--bg-2) calc(var(--pace-w, 0) * 65%));
+    --pace-bar: color-mix(in oklch, var(--ink), var(--pace-c, var(--ink)) calc(var(--pace-w, 0) * 100%));
   }
   .stage.focused { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent-soft); animation: ring-breath 2.4s ease-in-out infinite; }
   @keyframes ring-breath { 0%, 100% { box-shadow: 0 0 0 2px var(--accent-soft); } 50% { box-shadow: 0 0 0 8px transparent; } }
   /* 포커스를 받으면 배경에 점 격자가 나타나 비스듬히 흐른다(가운데가 짙다) */
   .stage::before {
     content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out);
-    background-image: radial-gradient(var(--ink-3) 1px, transparent 1.5px); background-size: 14px 14px;
+    background-image: radial-gradient(var(--ink-3) 1px, transparent 1.5px); background-size: var(--gap, 14px) var(--gap, 14px); background-position: var(--ox, 0px) var(--oy, 0px);
     -webkit-mask-image: radial-gradient(circle at 50% 50%, #000, transparent 75%); mask-image: radial-gradient(circle at 50% 50%, #000, transparent 75%);
   }
-  .stage.focused::before { opacity: 0.5; animation: dots-flow 6s linear infinite; }
-  @keyframes dots-flow { to { background-position: 14px 14px; } }
+  .stage.focused::before { opacity: 0.5; }
   /* 내용은 칸의 가운데에 놓는다(내용이 칸보다 길면 자동 여백이 0 이 되어 위에서부터 채워진다) */
   .body { position: relative; margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
   .sentence {
@@ -139,6 +162,8 @@
     font-size: clamp(22px, 3.6vw + 4px, 34px); line-height: 1.75; pointer-events: none; user-select: none; -webkit-user-select: none;
   }
   .ch { border-radius: 4px; }
+  .ch.em { font-weight: 700; }
+  .cat { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--ink-2); pointer-events: none; user-select: none; -webkit-user-select: none; }
   /* 칠 글자는 연하게 깔려 있고, 치는 대로 진하게 채워진다 */
   .ch { color: var(--ink-3); }
   .ch.done { color: var(--ink); }
@@ -150,7 +175,7 @@
   .ch.cur { position: relative; }
   .stage.focused .ch.cur::after {
     content: ''; position: absolute; left: 4%; right: 4%; bottom: -5px; height: 3px; border-radius: 2px;
-    background: linear-gradient(90deg, var(--ink-3), var(--ink), var(--ink-3)); background-size: 200% 100%; background-position: calc(var(--flow, 0) * -200%) 0;
+    background: linear-gradient(90deg, var(--pace-end), var(--pace-bar), var(--pace-end)); background-size: 200% 100%; background-position: calc(var(--flow, 0) * -200%) 0;
   }
   .stage.focused .ch.cur.wrong::after { background: var(--danger); }
   /* 애니메이션을 끄거나 동작 줄이기를 켜면 움직임 없이 정적인 링·밑줄만 남긴다 */

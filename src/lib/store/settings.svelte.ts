@@ -19,6 +19,8 @@ export interface Settings {
   showComposing: boolean;
   /** 연속으로 친 스페이스를 하나로 본다 */
   ignoreExtraSpaces: boolean;
+  /** 끈 문장 카테고리 id. 목록에 없는 카테고리(새로 생긴 것 포함)는 켜진 것으로 본다. */
+  offCats: string[];
 }
 
 const KEY = 'tp.settings'; // 이전 단일 파일 앱과 같은 키(같은 출처에서 열면 설정이 이어진다)
@@ -30,7 +32,7 @@ function read(): Partial<Settings> {
 function load(): Settings {
   const o = read();
   const d: Settings = {
-    lang: 'ko', count: 10, theme: 'system', animations: true, showTyped: true, showComposing: true, ignoreExtraSpaces: true,
+    lang: 'ko', count: 10, theme: 'system', animations: true, showTyped: true, showComposing: true, ignoreExtraSpaces: true, offCats: [],
     device: typeof window !== 'undefined' && window.innerWidth >= 1156 ? 'air' : 'mini',
   };
   if (o.lang === 'ko' || o.lang === 'en') d.lang = o.lang;
@@ -41,6 +43,7 @@ function load(): Settings {
   if (typeof o.showTyped === 'boolean') d.showTyped = o.showTyped;
   if (typeof o.ignoreExtraSpaces === 'boolean') d.ignoreExtraSpaces = o.ignoreExtraSpaces;
   if (typeof o.showComposing === 'boolean') d.showComposing = o.showComposing;
+  if (Array.isArray(o.offCats)) d.offCats = o.offCats.filter((x): x is string => typeof x === "string");
   return d;
 }
 
@@ -61,7 +64,7 @@ function apply() {
 export function initSettings(): void {
   $effect.root(() => {
     $effect(() => {
-      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations, settings.showTyped, settings.showComposing, settings.ignoreExtraSpaces];
+      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations, settings.showTyped, settings.showComposing, settings.ignoreExtraSpaces, settings.offCats.join()];
       save();
       apply();
     });

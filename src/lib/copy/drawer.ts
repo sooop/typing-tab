@@ -18,7 +18,6 @@ export const DRAWER = {
     heading: '설정',
     theme: { label: '화면 색', system: '시스템', light: '밝게', dark: '어둡게' },
     count: { label: '한 판의 문장 수' },
-    composing: { label: '입력문 표시', orig: '원문', typed: '입력문' },
     showTyped: { label: '입력 줄 표시' },
     ignoreExtraSpaces: { label: '연속 공백 무시' },
     reduceMotion: { label: '동작 줄이기' },

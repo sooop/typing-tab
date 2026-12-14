@@ -102,6 +102,8 @@ export type CharState = 'pending' | 'part' | 'done' | 'wrong';
 export interface ViewChar {
   ch: string;
   state: CharState;
+  /** 틀린 글자. 화면에는 원문이 아니라 입력한 글자('어' 대신 '업', '장' 대신 '정')를 보여 줘야 오타 자리가 드러나고, 입력이 이어져도 글자가 원문과 입력 사이에서 바뀌어 보이지 않는다. */
+  typedBad?: true;
 }
 export interface SessionView {
   chars: ViewChar[];

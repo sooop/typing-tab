@@ -17,7 +17,6 @@
   // 문장 수를 바꿀 때 아직 시작 전인 연습을 새 문장으로 다시 뽑는 일은 연습 화면이 settings.count 에 반응해서 한다.
   const counts = COUNTS.map((v) => ({ value: String(v), label: String(v) }));
   const langs = [{ value: 'ko', label: T.nav.ko }, { value: 'en', label: T.nav.en }];
-  const composing = [{ value: 'orig', label: S.composing.orig }, { value: 'typed', label: S.composing.typed }];
   /** 서랍을 닫고(닫히면) fn 을 실행한다 */
   let { go }: { go: (fn: () => void) => void } = $props();
   const uid = $props.id();
@@ -45,10 +44,6 @@
   <div class="field">
     <span class="name">{S.count.label}</span>
     <Seg label={S.count.label} small options={counts} value={String(settings.count)} onchange={(v) => { settings.count = Number(v) as Count; rerollIfIdle(); }} />
-  </div>
-  <div class="field">
-    <span class="name">{S.composing.label}</span>
-    <Seg label={S.composing.label} small options={composing} value={settings.showComposing ? 'typed' : 'orig'} onchange={(v) => (settings.showComposing = v === 'typed')} />
   </div>
   <Switch label={S.showTyped.label} checked={settings.showTyped} onchange={(v) => (settings.showTyped = v)} />
   <Switch label={S.ignoreExtraSpaces.label} checked={settings.ignoreExtraSpaces} onchange={(v) => (settings.ignoreExtraSpaces = v)} />

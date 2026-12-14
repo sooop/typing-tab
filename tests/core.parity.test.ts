@@ -239,7 +239,8 @@ function runScenario(lang: Lang, seed: number) {
     if (ro.kind !== 'complete' && rn.kind === 'complete') { diverged = true; break; }
     // 빠른 비교로 먼저 거르고, 어긋난 경우에만 vitest 의 toEqual 로 자세히 보고한다.
     if (JSON.stringify(rn) !== JSON.stringify(ro)) expect(rn, label()).toEqual(ro);
-    if (JSON.stringify(newS.view()) !== JSON.stringify(oldS.view())) expect(newS.view(), label()).toEqual(oldS.view());
+    // 새 규칙: 받침 없는 글자에 잘못 붙은 받침은 앞 글자의 오타로 표시한다(옛 구현은 뒤 글자를 오타로 표시). 그 순간의 화면은 비교하지 않는다.
+    if (!newS.view().chars.some((c) => c.typedBad) && JSON.stringify(newS.view()) !== JSON.stringify(oldS.view())) expect(newS.view(), label()).toEqual(oldS.view());
     if (newS.finished !== oldS.finished || newS.started !== oldS.started) expect({ f: newS.finished, s: newS.started }, label()).toEqual({ f: oldS.finished, s: oldS.started });
 
     if (ro.kind === 'auto' || (ro.kind === 'complete' && ro.last.kind === 'auto')) sawAuto = true;

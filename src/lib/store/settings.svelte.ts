@@ -16,7 +16,6 @@ export interface Settings {
   /** 아래쪽 입력 줄(친 글자) 표시 */
   showTyped: boolean;
   /** 예문에서 조합 중인 글자를 친 모양으로 보인다(입력 줄 표시와 무관) */
-  showComposing: boolean;
   /** 연속으로 친 스페이스를 하나로 본다 */
   ignoreExtraSpaces: boolean;
   /** 끈 문장 카테고리 id. 목록에 없는 카테고리(새로 생긴 것 포함)는 켜진 것으로 본다. */
@@ -32,7 +31,7 @@ function read(): Partial<Settings> {
 function load(): Settings {
   const o = read();
   const d: Settings = {
-    lang: 'ko', count: 10, theme: 'system', animations: true, showTyped: true, showComposing: true, ignoreExtraSpaces: true, offCats: [],
+    lang: 'ko', count: 10, theme: 'system', animations: true, showTyped: true, ignoreExtraSpaces: true, offCats: [],
     device: typeof window !== 'undefined' && window.innerWidth >= 1156 ? 'air' : 'mini',
   };
   if (o.lang === 'ko' || o.lang === 'en') d.lang = o.lang;
@@ -42,7 +41,6 @@ function load(): Settings {
   if (typeof o.animations === 'boolean') d.animations = o.animations;
   if (typeof o.showTyped === 'boolean') d.showTyped = o.showTyped;
   if (typeof o.ignoreExtraSpaces === 'boolean') d.ignoreExtraSpaces = o.ignoreExtraSpaces;
-  if (typeof o.showComposing === 'boolean') d.showComposing = o.showComposing;
   if (Array.isArray(o.offCats)) d.offCats = o.offCats.filter((x): x is string => typeof x === "string");
   return d;
 }
@@ -64,7 +62,7 @@ function apply() {
 export function initSettings(): void {
   $effect.root(() => {
     $effect(() => {
-      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations, settings.showTyped, settings.showComposing, settings.ignoreExtraSpaces, settings.offCats.join()];
+      void [settings.lang, settings.count, settings.theme, settings.device, settings.animations, settings.showTyped, settings.ignoreExtraSpaces, settings.offCats.join()];
       save();
       apply();
     });

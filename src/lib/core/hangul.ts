@@ -53,6 +53,9 @@ const COMBO_F: Record<string, string> = { 'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴ
 const isCons = (c: string) => CHO.includes(c) || JONG.includes(c);
 const isVow = (c: string) => JUNG.includes(c);
 const isJamo = (c: string) => c >= 'ㄱ' && c <= 'ㅣ';
+// 토큰(낱자모) 이 모음인지, 자음인지. 판정용 토큰은 겹모음·겹받침을 이미 나눈 낱자모다.
+export const isVowelToken = (t: string | undefined): boolean => !!t && JUNG.includes(t);
+export const isConsonantToken = (t: string | undefined): boolean => !!t && (CHO.includes(t) || JONG.includes(t));
 
 export function composeJamo(str: string): string {
   const chars = Array.from(str);

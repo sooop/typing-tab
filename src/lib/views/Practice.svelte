@@ -74,11 +74,26 @@
     apply(handleInput(el.value));
     fitViewport();
   }
-  // Enter 는 막는다. 한글 조합 중(isComposing, keyCode 229)에는 조합을 확정하는 키이므로 건드리지 않는다.
-  function onkeydown(e: KeyboardEvent) {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter') { e.preventDefault(); apply(submitSentence()); }
+  // Enter 는 막고 문장을 마친다. 한글 조합 중(isComposing, keyCode 229)의 Enter 는 먼저 조합을 확정하므로 건드리지 않고,
+  // 확정된 값이 반영된 뒤(compositionend 다음 틱)에 마친다. 조합 중인 마지막 글자 때문에 Enter 를 두 번 누르게 되지 않도록 한다.
+  let enterPending = false;
+  function finishAfterCommit() {
+    if (!enterPending) return;
+    enterPending = false;
+    apply(submitSentence());
   }
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== 'Enter') return;
+    if (e.isComposing || e.keyCode === 229) {
+      enterPending = true;
+      // 조합 종료 이벤트가 오지 않는 입력기를 위한 보험
+      setTimeout(finishAfterCommit, 80);
+      return;
+    }
+    e.preventDefault();
+    apply(submitSentence());
+  }
+  function oncompositionend() { if (enterPending) setTimeout(finishAfterCommit, 0); }
   function onbeforeinput(e: InputEvent) {
     if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault();
   }
@@ -111,7 +126,7 @@
         <span class="sr-only" id="sentence-text">{practice.text}</span>
         {#if practice.category}<div class="cat" aria-hidden="true">{categoryLabel(practice.category)}</div>{/if}
         {#key practice.seq}
-          <div class="sentence mo-soft-in" aria-hidden="true">{#each v.chars as c, i}<span class="ch {c.state}" class:cur={i === v.cur} class:em={!!practice.emph && i >= practice.emph[0] && i < practice.emph[1]} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{settings.showComposing && (c.state === 'part' || (c.state === 'wrong' && (practice.prog[i] ?? 1) < 1)) && typedChars[i] ? typedChars[i] : c.ch}</span>{/each}</div>
+          <div class="sentence mo-soft-in" aria-hidden="true">{#each v.chars as c, i}<span class="ch {c.state}" class:cur={i === v.cur} class:em={!!practice.emph && i >= practice.emph[0] && i < practice.emph[1]} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{(c.typedBad || c.state === 'part' || c.state === 'wrong') && typedChars[i] ? typedChars[i] : c.ch}</span>{/each}</div>
         {/key}
         {#if settings.showTyped}<div class="typed" aria-hidden="true">
           <span class="tag">{T.inputLabel}</span>
@@ -129,7 +144,7 @@
     <textarea
       bind:this={el} rows="1" disabled={!practice.ready} name="practice-input" autocorrect="on" autocapitalize="sentences"
       spellcheck="true" aria-label={T.inputAria} aria-describedby="sentence-text" enterkeyhint="done"
-      {oninput} {onkeydown} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
+      {oninput} {onkeydown} {oncompositionend} {onbeforeinput} {onfocus} onblur={() => (focused = false)} onclick={toEnd}
     ></textarea>
   </div>
 

@@ -1,5 +1,5 @@
 import type { Agg, ErrType, CharState, DeviceId, InputResult, KeyResult, LangResult, Lang, Orient, SessionOptions, SessionRecord, SessionView, ViewChar } from './types';
-import { tokenize, tokenizeWithMap, normalizeValue, MAX_BURST } from './hangul';
+import { tokenize, tokenizeWithMap, normalizeValue, MAX_BURST, isVowelToken, isConsonantToken } from './hangul';
 import { keyOf, classify } from './keyboard';
 import { IDLE_CAP, accuracyOf, bump, newAgg, speedOf } from './agg';
 
@@ -43,7 +43,7 @@ export class Session {
     this.text = this.sentences[this.idx];
     const m = tokenizeWithMap(this.text);
     this.tokens = m.tokens; this.ranges = m.ranges;
-    this.prev = []; this.sentMs = 0; this.lastTs = null; this.errs = new Map();
+    this.value = ''; this.prev = []; this.sentMs = 0; this.lastTs = null; this.errs = new Map();
   }
   get finished(): boolean { return this.idx >= this.sentences.length; }
   get started(): boolean { return this.agg.keystrokes > 0 || this.agg.sentences > 0 || this.prev.length > 0; }
@@ -169,20 +169,49 @@ export class Session {
   }
   // 화면용: 글자별 상태와 현재 위치
   view(): SessionView {
-    const typed = this.prev, chars: ViewChar[] = [];
+    const textChars = Array.from(this.text);
+    const chars: ViewChar[] = [];
     let cur = -1;
+    // 입력이 완성된 글자(뒤에 다른 글자가 이어진 글자)는 낱자모 위치가 아니라 글자 단위로 견준다.
+    // 받침이 빠지거나 더해지면 이후 낱자모가 한 칸씩 밀려 맞게 친 뒤 글자까지 틀린 것으로 보이기 때문이다('용언' 을 '요언' 으로 치면 '용' 만 틀리다).
+    // 낱자모가 남은 입력(조합이 끊긴 것)은 글자로 나눌 수 없으므로 옛 방식을 쓴다.
+    const tc = Array.from(this.value);
+    const byChar = tc.length > 0 && tc.length <= textChars.length && tc.every((c) => !(c >= 'ㄱ' && c <= 'ㅣ'));
+    const done = byChar ? tc.length - 1 : 0; // 글자 단위로 견주는 글자 수(마지막 글자는 입력 중일 수 있어 낱자모로 본다)
+    let typed = this.prev;
+    if (byChar) {
+      const head = done > 0 ? this.tokens.slice(0, this.ranges[done - 1][1]) : [];
+      typed = head.concat(tokenize(tc[done]));
+    }
+    // 받침이 없는 글자 바로 뒤에서 처음 어긋난 자리에 자음이 들어오면, 입력기는 그 자음을 앞 글자의 받침으로 붙인다('어' 가 '업' 이 된다).
+    // 뒤 글자의 초성과 같지 않은(공백이거나 다른 자음인) 받침은 앞 글자의 오타로 바로 표시하고, 그 뒤에 이어진 입력은 판정에서 뺀다.
+    let badFinal = -1;
+    let f = 0;
+    while (f < typed.length && typed[f] === this.tokens[f]) f++;
+    if (f < typed.length && f < this.tokens.length && isConsonantToken(typed[f]) && isVowelToken(this.tokens[f - 1])) {
+      const k = this.ranges.findIndex(([s]) => s === f);
+      if (k > 0) { badFinal = k - 1; typed = typed.slice(0, f); }
+    }
     this.ranges.forEach(([s, e], i) => {
-      const have = Math.max(0, Math.min(typed.length - s, e - s));
       let state: CharState = 'pending';
-      let wrong = false;
-      for (let j = 0; j < have; j++) if (typed[s + j] !== this.tokens[s + j]) wrong = true;
-      if (wrong) state = 'wrong';
-      else if (have === e - s) state = 'done';
-      else if (have > 0) state = 'part';
-      if (cur < 0 && have < e - s) cur = i;
-      chars.push({ ch: Array.from(this.text)[i], state });
+      let shown = false;
+      if (i < done) {
+        // 입력된 글자가 원문과 같으면 맞고, 다르면 틀리다. 틀린 글자는 입력한 글자로 보여 줘야 오타 자리가 드러난다.
+        state = tc[i] === textChars[i] ? 'done' : 'wrong';
+        shown = state === 'wrong';
+      } else {
+        const have = Math.max(0, Math.min(typed.length - s, e - s));
+        let wrong = i === badFinal;
+        for (let j = 0; j < have; j++) if (typed[s + j] !== this.tokens[s + j]) wrong = true;
+        if (wrong) state = 'wrong';
+        else if (have === e - s) state = 'done';
+        else if (have > 0) state = 'part';
+        if (cur < 0 && have < e - s) cur = i;
+        shown = state === 'wrong';
+      }
+      chars.push(shown ? { ch: textChars[i], state, typedBad: true } : { ch: textChars[i], state });
     });
-    return { chars, cur: cur < 0 ? chars.length : cur, overflow: typed.length > this.tokens.length };
+    return { chars, cur: cur < 0 ? chars.length : cur, overflow: this.prev.length > this.tokens.length };
   }
   record(now?: number): SessionRecord {
     const a = this.agg;

@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dev-dist/
+.wrangler/
 
 # 환경·로컬 설정
 .env

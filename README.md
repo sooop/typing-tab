@@ -14,6 +14,8 @@ iPad 에서 한글·영어 타자를 연습하고 키별 오타 경향을 분석
 | `npm run icons` | `scripts/brand.mjs` 기준으로 `public/` 아이콘 다시 생성 |
 | `node scripts/e2e/integration.mjs [출력폴더]` | `vite preview --port 4199` 를 띄운 뒤 iPad 에뮬레이션(Edge) 통합 점검 |
 
+Cloudflare Workers 배포는 저장소 루트에서 `npm run build && wrangler deploy` 로 합니다. 설정은 `wrangler.jsonc` 에 있습니다(`dist/` 는 빌드할 때마다 비워집니다).
+
 배포 경로가 루트가 아니면 `VITE_BASE=/경로/ npm run build` 로 빌드합니다. 배포는 HTTPS 정적 호스팅이면 됩니다.
 
 ## 구조

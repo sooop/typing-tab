@@ -2,9 +2,9 @@
   // 연습 화면. 입력칸(textarea)은 화면에는 투명하고 비제어다: 한글 조합 중에는 값을 건드리지 않고, 문장이 끝났을 때만 비운다.
   import { onMount } from 'svelte';
   import Button from '$lib/components/Button.svelte';
-  import { practice, handleInput, submitSentence, registerInput, focusInput, retryLoad } from '$lib/state/practice.svelte';
+  import { practice, handleInput, submitSentence, onStroke, registerInput, focusInput, retryLoad } from '$lib/state/practice.svelte';
   import { composeJamo } from '$lib/core';
-  import { paceRate, paceHeat } from '$lib/state/pace';
+  import { StageFx } from '$lib/fx/stage';
   import { fitViewport } from '$lib/viewport';
   import { PRACTICE_COPY as T } from '$lib/copy/practice';
   import { C } from '$lib/copy/common';
@@ -17,41 +17,23 @@
   let focused = $state(false);
   let stageEl = $state<HTMLDivElement>();
 
-  // 현재 글자 밑줄의 빛이 흐르는 속도를 최근 타수에 맞춘다. CSS 애니메이션은 주기를 바꾸면 위치가 튀므로 프레임마다 위치(--flow, 0~1 바퀴)를 직접 옮긴다.
-  // 입력이 멈추면 느린 기본 속도로 천천히 돌아온다. 애니메이션을 끄거나 동작 줄이기를 켜면 돌리지 않는다.
-  $effect(() => {
-    if (hidden || !focused || !stageEl || !practice.ready || !settings.animations || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const box = stageEl;
-    let raf = 0, t0 = performance.now(), pos = 0, dx = 0, rate = paceRate(t0), heat = 0;
-    const frame = (t: number) => {
-      const dt = Math.min(t - t0, 100) / 1000;
-      t0 = t;
-      rate += (paceRate(t) - rate) * (1 - Math.exp(-dt / 0.3));
-      heat += (paceHeat(t) - heat) * (1 - Math.exp(-dt / 0.6));
-      pos = (pos + rate * dt) % 1;
-      box.style.setProperty('--flow', pos.toFixed(4));
-      // 빨라질수록 점 사이가 넓어진다(14px → 26px). 위치는 칸 단위(0~1)로 모아 두어 간격이 바뀌어도 튀지 않는다.
-      const gap = 14 + heat * 12;
-      dx = (dx + (2.3 + heat * 40) * dt / gap) % 1;
-      box.style.setProperty('--gap', gap.toFixed(2) + 'px');
-      // 점 격자의 기준을 칸의 가운데에 둔다. 간격이 바뀔 때 점이 가운데를 중심으로 퍼지고 왼쪽 위로 쏠리지 않는다.
-      box.style.setProperty('--ox', (box.clientWidth / 2 + dx * gap).toFixed(2) + 'px');
-      box.style.setProperty('--oy', (box.clientHeight / 2 + dx * gap).toFixed(2) + 'px');
-      box.style.setProperty('--pace', heat.toFixed(3));
-      box.style.setProperty('--pace-c', rampColor(heat));
-      box.style.setProperty('--pace-w', Math.min(1, heat * 4).toFixed(3));
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); for (const k of ['--pace', '--pace-c', '--pace-w', '--ox', '--oy', '--gap']) box.style.removeProperty(k); };
+  // 타속 반응 효과(점 격자·커서·문장 전환)는 StageFx 가 그린다.
+  let canvasEl = $state<HTMLCanvasElement>();
+  let wrapEl = $state<HTMLDivElement>();
+  let barEl = $state<HTMLDivElement>();
+  let fx: StageFx | undefined;
+  onMount(() => {
+    const f = new StageFx(stageEl!, canvasEl!, wrapEl!, barEl!);
+    fx = f;
+    const off = onStroke((s) => f.stroke(s));
+    return () => { off(); f.destroy(); fx = undefined; };
   });
-
-  // 속도 색의 단계: 파랑 → 녹색 → 노랑 → 주황
-  const RAMP = [[59, 130, 246], [34, 197, 94], [252, 211, 28], [255, 138, 30]];
-  function rampColor(h: number): string {
-    const x = Math.min(0.9999, Math.max(0, h)) * (RAMP.length - 1), i = Math.floor(x), f = x - i;
-    return `rgb(${RAMP[i].map((v, k) => Math.round(v + (RAMP[i + 1][k] - v) * f)).join(' ')})`;
-  }
+  $effect(() => { fx?.setFocused(focused && !hidden && practice.ready); });
+  $effect(() => { void practice.epoch; fx?.reset(); });
+  // 아래 두 효과는 화면이 다시 그려진 뒤에 돈다
+  $effect(() => { void [practice.seq, practice.load]; fx?.sentenceShown(); });
+  $effect(() => { void practice.view; fx?.charsShown(); });
+  $effect(() => { void [practice.typed, settings.showTyped]; fx?.invalidate(); });
 
   onMount(() => { registerInput(el ?? null); return () => registerInput(null); });
 
@@ -114,20 +96,38 @@
   const shade = (i: number) => Math.pow(practice.prog[i] ?? 0.5, SHADE_CURVE).toFixed(3);
   // 조합이 끊겨 낱자모(ㅎㅏ)로 남은 입력은 글자(하)로 합쳐 보인다. 판정은 그대로이고 화면과 글자 위치만 맞춘다.
   const typedChars = $derived(Array.from(composeJamo(practice.typed)));
+  // 문장을 낱말(뒤 공백 포함)로 묶는다. 낱말 단위로 줄이 바뀌고, 다음 문장은 낱말이 차례로 떠오른다.
+  const words = $derived.by(() => {
+    const out: number[][] = [];
+    let open = false;
+    practice.view?.chars.forEach((c, i) => {
+      if (!open) out.push([]);
+      out[out.length - 1].push(i);
+      open = practice.text[i] !== ' ';
+    });
+    return out;
+  });
 </script>
 
 <div class="view" {hidden}>
   <!-- 이 칸의 눌림은 입력칸으로 포커스를 옮길 뿐이다. 키보드로는 입력칸(textarea)에 직접 닿는다. -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="stage" bind:this={stageEl} class:focused onmousedown={stagedown} onclick={stageclick}>
+    <canvas bind:this={canvasEl} aria-hidden="true"></canvas>
     <div class="body">
+      {#if practice.load === 'ready' && practice.view && practice.category}<div class="cat" aria-hidden="true">{categoryLabel(practice.category)}</div>{/if}
+      <div class="wrap" bind:this={wrapEl}>
+        {#if practice.load === 'ready' && practice.view}
+          {@const v = practice.view}
+          {#key practice.seq}
+            <div class="sentence" aria-hidden="true">{#each words as word}<span class="w">{#each word as i}{@const c = v.chars[i]}{#if c}<span class="ch {c.state}" class:cur={i === v.cur} class:em={!!practice.emph && i >= practice.emph[0] && i < practice.emph[1]} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{(c.typedBad || c.state === 'part' || c.state === 'wrong') && typedChars[i] ? typedChars[i] : c.ch}</span>{/if}{/each}</span>{/each}</div>
+          {/key}
+        {/if}
+        <div class="caret" class:wrong={practice.view?.chars[practice.view.cur]?.state === 'wrong'} bind:this={barEl} hidden={practice.load !== 'ready'} aria-hidden="true"></div>
+      </div>
       {#if practice.load === 'ready' && practice.view}
         {@const v = practice.view}
         <span class="sr-only" id="sentence-text">{practice.text}</span>
-        {#if practice.category}<div class="cat" aria-hidden="true">{categoryLabel(practice.category)}</div>{/if}
-        {#key practice.seq}
-          <div class="sentence mo-soft-in" aria-hidden="true">{#each v.chars as c, i}<span class="ch {c.state}" class:cur={i === v.cur} class:em={!!practice.emph && i >= practice.emph[0] && i < practice.emph[1]} style={c.state === 'part' ? `--p:${shade(i)}` : undefined}>{(c.typedBad || c.state === 'part' || c.state === 'wrong') && typedChars[i] ? typedChars[i] : c.ch}</span>{/each}</div>
-        {/key}
         {#if settings.showTyped}<div class="typed" aria-hidden="true">
           <span class="tag">{T.inputLabel}</span>
           <span class="line">{#each typedChars as c, i}{@const st = v.chars[i]?.state}{@const bad = st ? st === 'wrong' : true}<span class="tc" class:wrong={bad} class:part={st === 'part'} style={st === 'part' ? `--p:${shade(i)}` : undefined}>{bad && c === ' ' ? '␣' : c}</span>{/each}</span>
@@ -156,49 +156,48 @@
     position: relative; flex: 1 1 auto; min-height: 168px; margin: 8px 0; display: flex; flex-direction: column;
     padding: 28px 20px 36px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-2); overflow: hidden; cursor: text;
     transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
-    /* 최근 타수(--pace 0~1)에 따라 회색 → 파랑 → 녹색 → 노랑 → 주황으로 변하는 색(--pace-c). 점 격자와 현재 글자 밑줄이 쓴다. */
-    /* 점은 색을 바꾸지 않고 흐르는 빠르기로만 속도를 나타낸다. 밑줄은 양끝을 배경 쪽으로 많이 옅게, 가운데 빛을 온전한 색으로 해서 색이 변해도 빛이 흐르는 모양이 남는다. */
-    --pace-end: color-mix(in oklab, color-mix(in oklab, var(--ink-3), var(--pace-c, var(--ink-3)) calc(var(--pace-w, 0) * 100%)), var(--bg-2) calc(var(--pace-w, 0) * 65%));
-    --pace-bar: color-mix(in oklch, var(--ink), var(--pace-c, var(--ink)) calc(var(--pace-w, 0) * 100%));
   }
   .stage.focused { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent-soft); animation: ring-breath 2.4s ease-in-out infinite; }
   @keyframes ring-breath { 0%, 100% { box-shadow: 0 0 0 2px var(--accent-soft); } 50% { box-shadow: 0 0 0 8px transparent; } }
-  /* 포커스를 받으면 배경에 점 격자가 나타나 비스듬히 흐른다(가운데가 짙다) */
-  .stage::before {
-    content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-2) var(--ease-out);
-    background-image: radial-gradient(var(--ink-3) 1px, transparent 1.5px); background-size: var(--gap, 14px) var(--gap, 14px); background-position: var(--ox, 0px) var(--oy, 0px);
-    -webkit-mask-image: radial-gradient(circle at 50% 50%, #000, transparent 75%); mask-image: radial-gradient(circle at 50% 50%, #000, transparent 75%);
-  }
-  .stage.focused::before { opacity: 0.5; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* 내용은 칸의 가운데에 놓는다(내용이 칸보다 길면 자동 여백이 0 이 되어 위에서부터 채워진다) */
   .body { position: relative; margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+  .wrap { position: relative; max-width: 100%; }
+  .w { display: inline-block; max-width: 100%; white-space: pre-wrap; }
+  /* 지난 문장의 복사본(StageFx 가 붙인다) */
+  .wrap > :global(.sentence.old) { position: absolute; inset: 0; }
   .sentence {
     max-width: 100%; text-align: center; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
     font-size: clamp(22px, 3.6vw + 4px, 34px); line-height: 1.75; pointer-events: none; user-select: none; -webkit-user-select: none;
   }
-  .ch { border-radius: 4px; }
+  /* 글자는 하나씩 옮길 수 있게 상자로 둔다. 조합 중에는 조금 떠 있고(--lift), 완성되면 StageFx 가 내려앉힌다. */
+  .ch { display: inline-block; line-height: 1.3; white-space: pre; border-radius: 4px; transition: translate 80ms var(--ease-out); }
+  .ch.part { translate: 0 calc(var(--lift, 0) * -1px); }
   .ch.em { font-weight: 700; }
   .cat { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--ink-2); pointer-events: none; user-select: none; -webkit-user-select: none; }
   /* 칠 글자는 연하게 깔려 있고, 치는 대로 진하게 채워진다 */
-  .ch { color: var(--ink-3); }
+  .ch { color: var(--ink-pending); }
   .ch.done { color: var(--ink); }
   /* 아직 조합 중인 맞는 글자: 별색 없이 진하기만 한 단계 연하게 */
   /* 입력 중인 글자: 완성에 필요한 키 수(받침 없으면 2, 받침 있으면 3, 겹받침 4…) 중 친 비율만큼 안 친 색(--ink-3)에서 완성 색(--ink)으로 진해진다 */
-  .ch.part { color: color-mix(in oklab, var(--ink) calc(var(--p, 0.5) * 100%), var(--ink-3)); }
+  .ch.part { color: color-mix(in oklab, var(--ink) calc(var(--p, 0.5) * 100%), var(--ink-pending)); }
   .ch.wrong { color: var(--danger); text-decoration: underline wavy var(--danger); text-underline-offset: 6px; }
-  /* 현재 글자: 배경 없이 밑줄만. 밑줄 위로 밝은 빛이 흐른다 */
-  .ch.cur { position: relative; }
-  .stage.focused .ch.cur::after {
-    content: ''; position: absolute; left: 4%; right: 4%; bottom: -5px; height: 3px; border-radius: 2px;
-    background: linear-gradient(90deg, var(--pace-end), var(--pace-bar), var(--pace-end)); background-size: 200% 100%; background-position: calc(var(--flow, 0) * -200%) 0;
+  /* 현재 글자 밑줄(커서). 위치와 폭은 StageFx 가 옮긴다. 타속에 따른 세 색(--c0~2) 위로 빛이 흐른다. */
+  .caret {
+    --w: calc(var(--pace-w, 0) * 100%);
+    --a: color-mix(in oklab, var(--ink), var(--c0, var(--ink)) var(--w));
+    --b: color-mix(in oklab, var(--ink), var(--c1, var(--ink)) var(--w));
+    --c: color-mix(in oklab, var(--ink), var(--c2, var(--ink)) var(--w));
+    position: absolute; left: 0; top: 0; width: 1px; height: 3px; border-radius: 2px; opacity: 0; pointer-events: none;
+    background: linear-gradient(90deg, var(--a), var(--b), color-mix(in oklab, var(--c), var(--bg-2) 45%), var(--a)) 0 0 / 200% 100%;
+    background-position: calc(var(--flow, 0) * -200%) 0;
   }
-  .stage.focused .ch.cur.wrong::after { background: var(--danger); }
-  /* 애니메이션을 끄거나 동작 줄이기를 켜면 움직임 없이 정적인 링·밑줄만 남긴다 */
-  :global(:root[data-anim='off']) .stage.focused, :global(:root[data-anim='off']) .stage.focused::before, :global(:root[data-anim='off']) .ch.cur::after { animation: none; }
-  :global(:root[data-anim='off']) .stage.focused { box-shadow: var(--focus); }
+  .stage.focused .caret { opacity: 1; }
+  .stage.focused .caret.wrong { background: var(--danger); }
+  /* 애니메이션을 끄거나 동작 줄이기를 켜면 정적인 링만 남긴다 */
+  :global(:root[data-anim='off']) .stage.focused { animation: none; box-shadow: var(--focus); }
   @media (prefers-reduced-motion: reduce) {
-    .stage.focused, .stage.focused::before, .ch.cur::after { animation: none; }
-    .stage.focused { box-shadow: var(--focus); }
+    .stage.focused { animation: none; box-shadow: var(--focus); }
   }
   /* 16px 미만이면 iOS 가 입력 때 화면을 확대한다. 화면에는 투명하다. */
   textarea {

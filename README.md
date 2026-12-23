@@ -24,6 +24,7 @@ iPad 에서 한글·영어 타자를 연습하고 키별 오타 경향을 분석
 - `src/lib/workers/` 가져오기·내보내기·검증을 메인 스레드 밖에서 처리하는 워커. 작은 입력은 왕복 비용 때문에 메인에서 바로 처리하고, 워커를 쓸 수 없으면 같은 함수를 메인에서 실행합니다.
 - `src/lib/views/` 연습·결과·분석 화면과 설정 서랍. `src/lib/components/`·`src/lib/ui/` 공용 부품.
 - `src/lib/motion/`·`src/styles/motion.css` 움직임 값의 단일 출처(`ui-motion` 스킬).
+- `src/lib/fx/` 문장칸의 타속 반응 효과(점 격자·파문·커서·문장 전환). 타속별 값과 색은 `values.ts`, 그리기는 `stage.ts`.
 - `src/lib/copy/` 화면 문구. 문구 안의 수치는 로직과 같은 상수를 씁니다.
 
 ## 기록 옮기기

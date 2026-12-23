@@ -30,6 +30,9 @@ function kpsAt(now: number): number {
   return 1000 / Math.min(Math.max(ema, now - last), MAX_GAP * 2);
 }
 
+/** 지금 분당 타수 */
+export const paceCpm = (now: number): number => kpsAt(now) * 60;
+
 /** 지금 목표 속도(초당 바퀴 수). 보통 속도까지는 완만하게, FAST_CPM 을 넘으면 가파르게 올라 빠른 타자에게 충분히 빠르게 보인다. */
 export function paceRate(now: number): number {
   if (!ema) return MIN_RATE;
@@ -40,6 +43,6 @@ export function paceRate(now: number): number {
 
 /** 속도에 따른 색의 진행(0 느림 ~ 1 매우 빠름). 화면이 이 값으로 점과 밑줄의 색을 정한다. */
 export function paceHeat(now: number): number {
-  const cpm = kpsAt(now) * 60;
+  const cpm = paceCpm(now);
   return Math.min(1, Math.max(0, (cpm - HEAT_FROM) / (HEAT_TO - HEAT_FROM)));
 }

@@ -1,6 +1,6 @@
 :root {
   --bg: #ffffff; --bg-2: #fafafa; --bg-3: #f1f1f1;
-  --ink: #111111; --ink-2: #666666; --ink-3: #9a9a9a;
+  --ink: #111111; --ink-2: #666666; --ink-3: #9a9a9a; --ink-pending: #7a7a7a;
   --line: #dddddd; --line-2: #c4c4c4;
   --accent: #111111; --on-accent: #ffffff;
   --danger: #b3261e; --on-danger: #ffffff;
@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme='light'])) {
     --bg: #121212; --bg-2: #1a1a1a; --bg-3: #242424;
-    --ink: #f2f2f2; --ink-2: #a0a0a0; --ink-3: #6f6f6f;
+    --ink: #f2f2f2; --ink-2: #a0a0a0; --ink-3: #6f6f6f; --ink-pending: #8f8f8f;
     --line: #333333; --line-2: #4a4a4a;
     --accent: #f2f2f2; --on-accent: #121212;
     --danger: #f2a49c; --on-danger: #1a1a1a;
@@ -26,7 +26,7 @@
 }
 :root[data-theme='dark'] {
   --bg: #121212; --bg-2: #1a1a1a; --bg-3: #242424;
-  --ink: #f2f2f2; --ink-2: #a0a0a0; --ink-3: #6f6f6f;
+  --ink: #f2f2f2; --ink-2: #a0a0a0; --ink-3: #6f6f6f; --ink-pending: #8f8f8f;
   --line: #333333; --line-2: #4a4a4a;
   --accent: #f2f2f2; --on-accent: #121212;
   --danger: #f2a49c; --on-danger: #1a1a1a;

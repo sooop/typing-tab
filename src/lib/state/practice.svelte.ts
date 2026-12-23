@@ -1,7 +1,7 @@
 // 연습 한 판의 상태. Session 클래스는 반응형이 아니므로, 입력할 때마다 view() 를 스냅샷으로 떠서 화면에 준다.
 // 입력칸(textarea)은 비제어다. 한글 조합과 싸우지 않도록 여기서도 값을 읽기만 하고, 문장이 끝났을 때만 비우라고 알린다.
 import { tick } from 'svelte';
-import { Session, accuracyOf, loadSentences, normalizeValue, pickSentences, speedOf } from '$lib/core';
+import { Session, accuracyOf, composeJamo, loadSentences, normalizeValue, pickSentences, speedOf } from '$lib/core';
 import type { Entry, InputResult, Lang, SessionRecord, SessionView } from '$lib/core';
 import { addSessions } from '$lib/store/sessions.svelte';
 import { settings } from '$lib/store/settings.svelte';
@@ -66,6 +66,16 @@ export const practice = {
 
 let session: Session | null = null;
 let lastVal = '';
+/** 화면 효과용: 지금 틀린 글자 수와, 방금 친 글자가 틀렸는지 */
+let wrongCount = 0;
+let lastBad = false;
+export interface Stroke { error: boolean; clean: boolean; space: boolean; done: boolean }
+let strokeListener: ((s: Stroke) => void) | null = null;
+/** 키를 칠 때마다 알린다. 화면이 다시 그려지기 전에 동기로 부른다. 해제 함수를 돌려준다. */
+export function onStroke(fn: (s: Stroke) => void): () => void {
+  strokeListener = fn;
+  return () => { if (strokeListener === fn) strokeListener = null; };
+}
 let inputEl: HTMLTextAreaElement | null = null;
 let token = 0;
 let slowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -128,6 +138,7 @@ function begin(entries: readonly Entry[]): void {
   const orient = typeof matchMedia === 'function' && matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape';
   session = new Session({ lang: settings.lang, sentences: pickSentences(words, settings.count), device: settings.device, orient });
   lastVal = ''; typed = '';
+  wrongCount = 0; lastBad = false;
   resetPace();
   clearSlow();
   load = 'ready'; phase = 'practice'; result = null; active = true;
@@ -191,11 +202,20 @@ export function handleInput(raw: string): 'clear' | 'keep' | { set: string } {
   if (res.kind === 'complete') {
     lastVal = '';
     if (res.finished) { void finish(); return 'clear'; }
+    strokeListener?.({ error: false, clean: !lastBad, space: true, done: true });
+    wrongCount = 0; lastBad = false;
     seq++;
     sync();
     return 'clear';
   }
   sync();
+  const v = s.view();
+  const wrong = v.chars.filter((c) => c.state === 'wrong').length;
+  lastBad = v.overflow || v.chars[Array.from(composeJamo(now)).length - 1]?.state === 'wrong';
+  if (res.kind === 'key' || res.kind === 'auto' || res.kind === 'lang') {
+    strokeListener?.({ error: wrong > wrongCount, clean: !lastBad, space: now.endsWith(' '), done: false });
+  }
+  wrongCount = wrong;
   return now === raw ? 'keep' : { set: now };
 }
 
